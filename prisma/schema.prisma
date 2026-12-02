@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   // STUDENT | PARENT | TEACHER | ADMIN
+  avatarEmoji  String   @default("🦊")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  studentProfile StudentProfile?
+  parentLinks    ParentChildLink[]        @relation("ParentLinks")
+  teacherClasses TeacherClassAssignment[] @relation("TeacherClasses")
+  createdLessons Lesson[]                 @relation("CreatedLessons")
+  assignments    Assignment[]             @relation("TeacherAssignments")
+  announcements  Announcement[]           @relation("TeacherAnnouncements")
+  sentMessages   ParentMessage[]          @relation("TeacherSentMessages")
+  receivedMsgs   ParentMessage[]          @relation("ParentReceivedMessages")
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  students StudentProfile[]
+  units    CurriculumUnit[]
+}
+
+model StudentProfile {
+  id               String    @id @default(cuid())
+  userId           String    @unique
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classLevel       Int       // 1 to 5
+  section          String    @default("A")
+  classCode        String    // e.g. "C1-A"
+  pinCode          String    @default("1234")
+  academicYearId   String
+  academicYear     AcademicYear @relation(fields: [academicYearId], references: [id])
+  xp               Int       @default(0)
+  stars            Int       @default(0)
+  streakDays       Int       @default(1)
+  dailyGoalMinutes Int       @default(15)
+  micEnabled       Boolean   @default(true)
+  lastPracticeDate DateTime?
+  createdAt        DateTime  @default(now())
+
+  parentLinks  ParentChildLink[] @relation("ChildLinks")
+  attempts     LessonAttempt[]
+  stories      StorySubmission[]
+  trickyWords  TrickyWord[]
+  badges       StudentBadge[]
+  announcements Announcement[]
+  parentMessages ParentMessage[]
+}
+
+model ParentChildLink {
+  id               String         @id @default(cuid())
+  parentId         String
+  parent           User           @relation("ParentLinks", fields: [parentId], references: [id], onDelete: Cascade)
+  studentProfileId String
+  student          StudentProfile @relation("ChildLinks", fields: [studentProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentProfileId])
+}
+
+model TeacherClassAssignment {
+  id         String @id @default(cuid())
+  teacherId  String
+  teacher    User   @relation("TeacherClasses", fields: [teacherId], references: [id], onDelete: Cascade)
+  classLevel Int
+  section    String @default("A")
+
+  @@unique([teacherId, classLevel, section])
+}
+
+model CurriculumUnit {
+  id              String       @id @default(cuid())
+  academicYearId  String
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  classLevel      Int          // 1 to 5
+  weekNumber      Int          // 1 to 52 (1-Year Weekly Track)
+  quarter         Int          // 1 to 4
+  title           String
+  theme           String
+  description     String
+  difficultyLabel String       // e.g. "Foundations" | "Core Builder" | "Mastery Bridge"
+  createdAt       DateTime     @default(now())
+
+  lessons Lesson[]
+
+  @@unique([academicYearId, classLevel, weekNumber])
+}
+
+model Lesson {
+  id               String         @id @default(cuid())
+  unitId           String
+  unit             CurriculumUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  classLevel       Int            // 1 to 5
+  topicType        String         // SPELLING | READING | CONVERSATION | FILL_BLANKS | STORY_WRITING | VOCABULARY | GRAMMAR | COMPREHENSION
+  title            String
+  subtitle         String
+  difficultyTier   Int            // 1 to 5 (plus sub-progression)
+  estimatedMinutes Int            @default(8)
+  xpReward         Int            @default(30)
+  orderIndex       Int            @default(1)
+  isCustom         Boolean        @default(false)
+  isPublished      Boolean        @default(true)
+  createdById      String?
+  createdBy        User?          @relation("CreatedLessons", fields: [createdById], references: [id])
+  contentJson      String         // JSON payload specific to topicType
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  attempts    LessonAttempt[]
+  stories     StorySubmission[]
+  assignments Assignment[]
+}
+
+model LessonAttempt {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  lessonId         String
+  lesson           Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  topicType        String
+  classLevel       Int
+  score            Int            // 0 to 100
+  starsEarned      Int            // 0 to 3
+  xpEarned         Int
+  durationSeconds  Int            @default(60)
+  transcript       String?
+  responseJson     String         // Detailed evaluation payload
+  aiFeedback       String
+  audioDataUrl     String?        // Optional recorded clip for parent/teacher review
+  teacherNote      String?
+  teacherReviewed  Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+}
+
+model StorySubmission {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  lessonId         String
+  lesson           Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  classLevel       Int
+  title            String
+  content          String
+  wordCount        Int
+  aiScore          Int
+  aiFeedback       String
+  powerWordsJson   String         // JSON array of suggested power words
+  teacherNote      String?
+  teacherScore     Int?
+  createdAt        DateTime       @default(now())
+}
+
+model TrickyWord {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  word             String
+  classLevel       Int
+  mistakeCount     Int            @default(1)
+  mastered         Boolean        @default(false)
+  exampleSentence  String?
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([studentProfileId, word])
+}
+
+model Badge {
+  id          String @id @default(cuid())
+  code        String @unique
+  name        String
+  description String
+  icon        String
+  category    String
+
+  students StudentBadge[]
+}
+
+model StudentBadge {
+  id               String         @id @default(cuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  badgeId          String
+  badge            Badge          @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  earnedAt         DateTime       @default(now())
+
+  @@unique([studentProfileId, badgeId])
+}
+
+model Assignment {
+  id          String   @id @default(cuid())
+  teacherId   String
+  teacher     User     @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  classLevel  Int
+  section     String   @default("A")
+  dueDate     DateTime
+  note        String?
+  createdAt   DateTime @default(now())
+}
+
+model PlatformSetting {
+  key       String   @id
+  valueJson String
+  updatedAt DateTime @updatedAt
+}
+
+model Announcement {
+  id                     String          @id @default(cuid())
+  teacherId              String
+  teacher                User            @relation("TeacherAnnouncements", fields: [teacherId], references: [id], onDelete: Cascade)
+  title                  String
+  message                String
+  priority               String          @default("INFO") // INFO | REMINDER | CELEBRATION
+  targetScope            String          @default("ALL")  // ALL | CLASS | STUDENT
+  targetClassLevel       Int?
+  targetSection          String?         // null = All sections of targetClassLevel, or "A" | "B"
+  targetStudentProfileId String?
+  targetStudent          StudentProfile? @relation(fields: [targetStudentProfileId], references: [id], onDelete: Cascade)
+  createdAt              DateTime        @default(now())
+}
+
+model ParentMessage {
+  id               String         @id @default(cuid())
+  teacherId        String
+  teacher          User           @relation("TeacherSentMessages", fields: [teacherId], references: [id], onDelete: Cascade)
+  parentId         String
+  parent           User           @relation("ParentReceivedMessages", fields: [parentId], references: [id], onDelete: Cascade)
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  subject          String
+  message          String
+  isRead           Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+}

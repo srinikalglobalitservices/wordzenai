@@ -1,0 +1,40 @@
+{
+  "name": "wordzenai",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint",
+    "db:push": "npx prisma db push",
+    "db:seed": "npx tsx prisma/seed.ts",
+    "db:postgres": "node scripts/switch-db.mjs postgresql",
+    "db:sqlite": "node scripts/switch-db.mjs sqlite",
+    "db:deploy": "npx prisma generate && npx prisma db push && npx tsx prisma/seed.ts",
+    "curriculum:export": "npx tsx scripts/export-curriculum.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.6.0",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.2.19",
+    "lucide-react": "^1.85.0",
+    "next": "16.4.6",
+    "prisma": "^6.6.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  }
+}
