@@ -73,11 +73,11 @@ Default seeded password for demo accounts: `demo123` (students can also sign in 
 
 ## Exact Commands Someone Runs After Cloning
 
-git clone https://github.com/srinikalglobalitservices/wordzenai.git
-cd wordzenai
-npm install
-cp .env.example .env      # On PowerShell: copy .env.example .env
-npm run db:deploy         # Creates & seeds SQLite DB with all 792 lessons + demo accounts
-npm run dev               # Runs at http://localhost:3000 with full UI & output
+- git clone https://github.com/srinikalglobalitservices/wordzenai.git
+- cd wordzenai
+- npm install
+- cp .env.example .env      # On PowerShell: copy .env.example .env
+- npm run db:deploy         # Creates & seeds SQLite DB with all 792 lessons + demo accounts
+- npm run dev               # Runs at http://localhost:3000 with full UI & output
 
 
