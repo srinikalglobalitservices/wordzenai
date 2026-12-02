@@ -70,3 +70,14 @@ Default seeded password for demo accounts: `demo123` (students can also sign in 
 - **Database & ORM:** Prisma (SQLite for local dev / PostgreSQL for production)
 - **Auth:** JWT (`jose`) + `bcryptjs` HTTP-only cookies
 - **Voice & AI:** Web Speech API (`SpeechSynthesis` / `SpeechRecognition`) with built-in evaluator + optional Gemini / OpenAI keys
+
+## Exact Commands Someone Runs After Cloning
+
+git clone https://github.com/srinikalglobalitservices/wordzenai.git
+cd wordzenai
+npm install
+cp .env.example .env      # On PowerShell: copy .env.example .env
+npm run db:deploy         # Creates & seeds SQLite DB with all 792 lessons + demo accounts
+npm run dev               # Runs at http://localhost:3000 with full UI & output
+
+
