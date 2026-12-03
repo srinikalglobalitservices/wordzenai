@@ -28,7 +28,18 @@ export default async function StudentPortalPage() {
   ] = await Promise.all([
     prisma.lesson.findMany({
       where: { classLevel: profile.classLevel, isPublished: true },
-      include: { unit: true },
+      select: {
+        id: true,
+        title: true,
+        subtitle: true,
+        topicType: true,
+        classLevel: true,
+        estimatedMinutes: true,
+        xpReward: true,
+        orderIndex: true,
+        unitId: true,
+        unit: { select: { weekNumber: true, title: true } },
+      },
       orderBy: [{ unit: { weekNumber: "asc" } }, { orderIndex: "asc" }],
     }),
     prisma.curriculumUnit.findMany({
@@ -36,12 +47,27 @@ export default async function StudentPortalPage() {
         academicYearId: profile.academicYearId,
         classLevel: profile.classLevel,
       },
-      include: { lessons: { where: { isPublished: true } } },
+      select: {
+        id: true,
+        weekNumber: true,
+        quarter: true,
+        title: true,
+        theme: true,
+        difficultyLabel: true,
+      },
       orderBy: { weekNumber: "asc" },
     }),
     prisma.lessonAttempt.findMany({
       where: { studentProfileId: profile.id },
-      include: { lesson: true },
+      select: {
+        id: true,
+        lessonId: true,
+        topicType: true,
+        score: true,
+        teacherNote: true,
+        createdAt: true,
+        lesson: { select: { title: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.assignment.findMany({
@@ -49,20 +75,42 @@ export default async function StudentPortalPage() {
         classLevel: profile.classLevel,
         section: { in: [profile.section, "ALL"] },
       },
-      include: { lesson: true },
+      select: {
+        id: true,
+        lessonId: true,
+        dueDate: true,
+        note: true,
+        lesson: { select: { title: true, topicType: true } },
+      },
       orderBy: { dueDate: "asc" },
     }),
     prisma.trickyWord.findMany({
       where: { studentProfileId: profile.id },
+      select: {
+        id: true,
+        word: true,
+        mistakeCount: true,
+        mastered: true,
+        exampleSentence: true,
+      },
       orderBy: { updatedAt: "desc" },
     }),
     prisma.storySubmission.findMany({
       where: { studentProfileId: profile.id },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        aiScore: true,
+        teacherNote: true,
+        createdAt: true,
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.badge.findMany(),
     prisma.studentBadge.findMany({
       where: { studentProfileId: profile.id },
+      select: { badgeId: true },
     }),
     prisma.announcement.findMany({
       where: {
@@ -76,22 +124,51 @@ export default async function StudentPortalPage() {
           { targetScope: "STUDENT", targetStudentProfileId: profile.id },
         ],
       },
-      include: { teacher: true },
+      select: {
+        id: true,
+        title: true,
+        message: true,
+        priority: true,
+        targetScope: true,
+        targetSection: true,
+        createdAt: true,
+        teacher: { select: { name: true } },
+      },
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
     prisma.parentMessage.findMany({
       where: { studentProfileId: profile.id },
-      include: { teacher: true },
+      select: {
+        id: true,
+        subject: true,
+        message: true,
+        createdAt: true,
+        teacher: { select: { name: true } },
+      },
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
     prisma.studentProfile.findMany({
       where: { classLevel: profile.classLevel },
-      include: { user: true, attempts: true },
+      select: {
+        id: true,
+        section: true,
+        xp: true,
+        stars: true,
+        user: { select: { name: true, avatarEmoji: true } },
+        attempts: { select: { score: true, topicType: true } },
+      },
       orderBy: { xp: "desc" },
     }),
   ]);
+
+  const unitLessonIdsMap = new Map<string, string[]>();
+  for (const l of lessons) {
+    const arr = unitLessonIdsMap.get(l.unitId);
+    if (arr) arr.push(l.id);
+    else unitLessonIdsMap.set(l.unitId, [l.id]);
+  }
 
   const bestScoreMap = new Map<string, number>();
   for (const a of attempts) {
@@ -246,16 +323,19 @@ export default async function StudentPortalPage() {
           orderIndex: l.orderIndex,
           bestScore: bestScoreMap.get(l.id) ?? null,
         }))}
-        units={units.map((u) => ({
-          id: u.id,
-          weekNumber: u.weekNumber,
-          quarter: u.quarter,
-          title: u.title,
-          theme: u.theme,
-          difficultyLabel: u.difficultyLabel,
-          lessonCount: u.lessons.length,
-          completedCount: u.lessons.filter((l) => bestScoreMap.has(l.id)).length,
-        }))}
+        units={units.map((u) => {
+          const unitLessonIds = unitLessonIdsMap.get(u.id) ?? [];
+          return {
+            id: u.id,
+            weekNumber: u.weekNumber,
+            quarter: u.quarter,
+            title: u.title,
+            theme: u.theme,
+            difficultyLabel: u.difficultyLabel,
+            lessonCount: unitLessonIds.length,
+            completedCount: unitLessonIds.filter((id) => bestScoreMap.has(id)).length,
+          };
+        })}
         assignments={assignments.map((a) => ({
           id: a.id,
           lessonId: a.lessonId,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Sparkles, Volume2, XCircle } from "lucide-react";
 import { ComprehensionContent } from "@/lib/lesson-types";
 import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
@@ -26,6 +26,12 @@ export function ComprehensionPlayer({ lessonId, classLevel, content, onComplete 
 
   const q = content.questions[index];
 
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
   function handleSelect(opt: string) {
     if (selected) return;
     setSelected(opt);
@@ -41,6 +47,7 @@ export function ComprehensionPlayer({ lessonId, classLevel, content, onComplete 
       return;
     }
 
+    stopSpeaking();
     setSaving(true);
     const score = Math.round((correctCount / content.questions.length) * 100);
     const feedback = `Sharp listener & reader! You answered ${correctCount} out of ${content.questions.length} comprehension questions accurately.`;
@@ -57,6 +64,7 @@ export function ComprehensionPlayer({ lessonId, classLevel, content, onComplete 
     });
     const data = await res.json();
     setSaving(false);
+    stopSpeaking();
     onComplete({
       score,
       starsEarned: data.starsEarned ?? 2,

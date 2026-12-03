@@ -7,32 +7,81 @@ import { TOPIC_LIST, TopicType } from "@/lib/constants";
 export default async function ParentPortalPage() {
   const user = await requireRole(["PARENT", "ADMIN"]);
 
-  const links = await prisma.parentChildLink.findMany({
-    where: user.role === "PARENT" ? { parentId: user.id } : undefined,
-    include: {
-      student: {
-        include: {
-          user: true,
-          academicYear: true,
-          attempts: {
-            include: { lesson: true },
-            orderBy: { createdAt: "desc" },
-          },
-          stories: { orderBy: { createdAt: "desc" } },
-          trickyWords: { orderBy: { updatedAt: "desc" } },
-          parentMessages: {
-            include: { teacher: true },
-            orderBy: { createdAt: "desc" },
+  const [links, classLessonCounts] = await Promise.all([
+    prisma.parentChildLink.findMany({
+      where: user.role === "PARENT" ? { parentId: user.id } : undefined,
+      select: {
+        student: {
+          select: {
+            id: true,
+            classLevel: true,
+            classCode: true,
+            pinCode: true,
+            xp: true,
+            stars: true,
+            streakDays: true,
+            dailyGoalMinutes: true,
+            micEnabled: true,
+            user: { select: { name: true, avatarEmoji: true } },
+            academicYear: { select: { name: true } },
+            attempts: {
+              select: {
+                id: true,
+                lessonId: true,
+                topicType: true,
+                score: true,
+                aiFeedback: true,
+                teacherNote: true,
+                transcript: true,
+                createdAt: true,
+                lesson: { select: { title: true } },
+              },
+              orderBy: { createdAt: "desc" },
+            },
+            stories: {
+              select: {
+                id: true,
+                title: true,
+                content: true,
+                aiScore: true,
+                aiFeedback: true,
+                teacherNote: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: "desc" },
+            },
+            trickyWords: {
+              select: {
+                word: true,
+                mistakeCount: true,
+                mastered: true,
+              },
+              orderBy: { updatedAt: "desc" },
+            },
+            parentMessages: {
+              select: {
+                id: true,
+                subject: true,
+                message: true,
+                createdAt: true,
+                teacher: { select: { name: true } },
+              },
+              orderBy: { createdAt: "desc" },
+            },
           },
         },
       },
-    },
-  });
+    }),
+    prisma.lesson.groupBy({
+      by: ["classLevel"],
+      where: { isPublished: true },
+      _count: { _all: true },
+    }),
+  ]);
 
   const lessonCountsByClass = new Map<number, number>();
-  for (let c = 1; c <= 5; c++) {
-    const count = await prisma.lesson.count({ where: { classLevel: c, isPublished: true } });
-    lessonCountsByClass.set(c, count);
+  for (const row of classLessonCounts) {
+    lessonCountsByClass.set(row.classLevel, row._count._all);
   }
 
   const childrenData: ChildOverview[] = links.map((link) => {

@@ -16,7 +16,7 @@ import { Hero3DStage } from "@/components/home/Hero3DStage";
 import { WordZenLogo } from "@/components/WordZenLogo";
 import { prisma } from "@/lib/prisma";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 const PROGRESSION_ROWS = [
   {
@@ -83,7 +83,11 @@ export default async function HomePage() {
     prisma.lessonAttempt.count(),
     prisma.curriculumUnit.findMany({
       where: { classLevel: 1, weekNumber: { lte: 4 } },
-      include: { lessons: { where: { isPublished: true }, select: { id: true } } },
+      select: {
+        weekNumber: true,
+        title: true,
+        _count: { select: { lessons: { where: { isPublished: true } } } },
+      },
       orderBy: { weekNumber: "asc" },
     }),
   ]);
@@ -92,7 +96,7 @@ export default async function HomePage() {
     num: u.weekNumber,
     label: `Month 1 · Week ${u.weekNumber}`,
     title: u.title,
-    taskCount: u.lessons.length,
+    taskCount: u._count.lessons,
     color: PREVIEW_COLORS[i % PREVIEW_COLORS.length],
     done: i === 0,
     active: i === 1,

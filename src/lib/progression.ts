@@ -19,7 +19,17 @@ export async function getStudentProgression(
   const [classLessons, classUnits, attempts] = await Promise.all([
     prisma.lesson.findMany({
       where: { classLevel, isPublished: true },
-      include: { unit: true },
+      select: {
+        id: true,
+        title: true,
+        subtitle: true,
+        topicType: true,
+        classLevel: true,
+        estimatedMinutes: true,
+        xpReward: true,
+        orderIndex: true,
+        unit: { select: { weekNumber: true, title: true } },
+      },
       orderBy: [{ unit: { weekNumber: "asc" } }, { orderIndex: "asc" }],
     }),
     prisma.curriculumUnit.findMany({

@@ -9,7 +9,7 @@ import { WordZenLogo } from "@/components/WordZenLogo";
 interface PortalNavProps {
   userName: string;
   role: UserRole;
-  avatarEmoji: string;
+  avatarEmoji?: string;
   subtitle?: string;
 }
 
@@ -20,10 +20,18 @@ const ROLE_STYLES: Record<UserRole, { label: string; badge: string; home: string
   ADMIN: { label: "Admin Console", badge: "bg-amber-50 text-amber-800 border-amber-200", home: "/admin" },
 };
 
-export function PortalNav({ userName, role, avatarEmoji, subtitle }: PortalNavProps) {
+export function PortalNav({ userName, role, subtitle }: PortalNavProps) {
   const router = useRouter();
   const style = ROLE_STYLES[role];
   const isMonochrome = role === "TEACHER";
+  const isFullWidth = role === "TEACHER" || role === "STUDENT";
+  const initials = userName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -36,12 +44,12 @@ export function PortalNav({ userName, role, avatarEmoji, subtitle }: PortalNavPr
       className={`sticky top-0 z-30 border-b backdrop-blur ${
         isMonochrome
           ? "border-zinc-200 bg-white/95"
-          : "border-emerald-100 bg-white/95"
+          : "border-slate-200 bg-white/95"
       }`}
     >
       <div
         className={`flex items-center justify-between px-4 py-3 sm:px-6 ${
-          isMonochrome ? "w-full" : "mx-auto max-w-[1440px]"
+          isFullWidth ? "w-full" : "mx-auto max-w-[1440px]"
         }`}
       >
         <div className="flex items-center gap-3">
@@ -85,13 +93,13 @@ export function PortalNav({ userName, role, avatarEmoji, subtitle }: PortalNavPr
               isMonochrome ? "border-zinc-200 bg-zinc-50" : "border-slate-200 bg-slate-50"
             }`}
           >
-            {isMonochrome ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-bold text-white">
-                {userName.charAt(0).toUpperCase()}
-              </span>
-            ) : (
-              <span className="text-lg">{avatarEmoji}</span>
-            )}
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+                isMonochrome ? "bg-zinc-900" : "bg-slate-800"
+              }`}
+            >
+              {initials || "U"}
+            </span>
             <span className="text-xs font-semibold text-zinc-900 sm:text-sm">{userName}</span>
           </div>
           <button

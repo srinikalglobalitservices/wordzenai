@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { Sparkles, Volume2, Wand2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Award, Check, Feather, Lightbulb, Sparkles, Volume2, Wand2 } from "lucide-react";
 import { StoryWritingContent } from "@/lib/lesson-types";
 import { StoryEvaluation } from "@/lib/ai/tutor";
-import { speakText } from "@/lib/speech/browserSpeech";
+import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
 
 interface Props {
   lessonId: string;
@@ -27,6 +27,12 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
   const [startTime] = useState(() => Date.now());
 
   const wordCount = storyText.trim() ? storyText.trim().split(/\s+/).filter(Boolean).length : 0;
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
 
   function insertSnippet(snippet: string) {
     setStoryText((prev) => (prev.trim() ? `${prev.trim()} ${snippet}` : snippet));
@@ -64,7 +70,9 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
       <div className="rounded-3xl border border-rose-200 bg-gradient-to-br from-rose-50 to-orange-50 p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <span className="text-3xl">{content.sceneEmoji}</span>
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-rose-600 shadow-xs">
+              <Feather className="h-5 w-5" />
+            </span>
             <h3 className="font-display text-xl font-extrabold text-rose-950">
               {content.promptTitle}
             </h3>
@@ -112,9 +120,9 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
                   key={s}
                   type="button"
                   onClick={() => insertSnippet(s)}
-                  className="rounded-xl border border-amber-200 bg-white/90 px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-amber-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-white/90 px-3 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-amber-50"
                 >
-                  ✨ {s}
+                  <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" /> {s}
                 </button>
               ))}
             </div>
@@ -157,8 +165,8 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2 text-xs text-slate-500">
             {content.rubricTips.map((tip) => (
-              <span key={tip} className="rounded-lg bg-slate-100 px-2.5 py-1">
-                ✓ {tip}
+              <span key={tip} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1">
+                <Check className="h-3 w-3 text-emerald-600" /> {tip}
               </span>
             ))}
           </div>
@@ -197,7 +205,7 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h4 className="font-display text-xl font-extrabold text-emerald-950">
-                AI Writing Coach Review ✍️
+                AI Writing Coach Review
               </h4>
               <p className="mt-1 text-sm text-emerald-900">{evaluation.feedback}</p>
             </div>
@@ -211,7 +219,9 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-2xl bg-white p-4">
-              <p className="text-xs font-extrabold text-emerald-700">🌟 What Shined</p>
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700">
+                <Award className="h-4 w-4" /> Strengths
+              </p>
               <ul className="mt-2 space-y-1 text-xs text-slate-700">
                 {evaluation.strengths.map((s) => (
                   <li key={s}>• {s}</li>
@@ -219,7 +229,9 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
               </ul>
             </div>
             <div className="rounded-2xl bg-white p-4">
-              <p className="text-xs font-extrabold text-amber-700">💡 Next Author Tip &amp; Power Words</p>
+              <p className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-700">
+                <Lightbulb className="h-4 w-4" /> Next Author Tip &amp; Power Words
+              </p>
               <ul className="mt-2 space-y-1 text-xs text-slate-700">
                 {evaluation.nextTips.map((t) => (
                   <li key={t}>• {t}</li>
@@ -236,14 +248,15 @@ export function StoryWritingPlayer({ lessonId, classLevel, content, onComplete }
           <div className="flex justify-end">
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                stopSpeaking();
                 onComplete({
                   score: evaluation.aiScore,
                   starsEarned: evaluation.starsEarned,
                   xpEarned: evaluation.xpEarned,
                   feedback: evaluation.feedback,
-                })
-              }
+                });
+              }}
               className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-extrabold text-white shadow-md hover:bg-emerald-700"
             >
               <Sparkles className="h-4 w-4" /> Save Story to Storybook &amp; Claim Stars

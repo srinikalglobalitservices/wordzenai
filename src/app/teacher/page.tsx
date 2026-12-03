@@ -10,37 +10,107 @@ export default async function TeacherPortalPage() {
   const [students, attempts, stories, lessons, assignments, announcements, parentMessages] =
     await Promise.all([
       prisma.studentProfile.findMany({
-        include: {
-          user: true,
-          attempts: true,
-          parentLinks: { include: { parent: true } },
+        select: {
+          id: true,
+          classLevel: true,
+          section: true,
+          classCode: true,
+          pinCode: true,
+          xp: true,
+          stars: true,
+          streakDays: true,
+          user: { select: { name: true, avatarEmoji: true } },
+          attempts: { select: { score: true, topicType: true } },
+          parentLinks: { select: { parent: { select: { name: true, email: true } } } },
         },
         orderBy: [{ classLevel: "asc" }, { xp: "desc" }],
       }),
       prisma.lessonAttempt.findMany({
-        include: { student: { include: { user: true } }, lesson: true },
+        select: {
+          id: true,
+          classLevel: true,
+          topicType: true,
+          transcript: true,
+          score: true,
+          aiFeedback: true,
+          teacherNote: true,
+          teacherReviewed: true,
+          student: { select: { section: true, user: { select: { name: true } } } },
+          lesson: { select: { title: true } },
+        },
         orderBy: { createdAt: "desc" },
         take: 25,
       }),
       prisma.storySubmission.findMany({
-        include: { student: { include: { user: true } }, lesson: true },
+        select: {
+          id: true,
+          classLevel: true,
+          title: true,
+          content: true,
+          aiScore: true,
+          aiFeedback: true,
+          teacherNote: true,
+          student: { select: { section: true, user: { select: { name: true } } } },
+        },
         orderBy: { createdAt: "desc" },
         take: 15,
       }),
       prisma.lesson.findMany({
-        include: { unit: true },
+        select: {
+          id: true,
+          classLevel: true,
+          topicType: true,
+          title: true,
+          unit: { select: { weekNumber: true } },
+        },
         orderBy: [{ classLevel: "asc" }, { unit: { weekNumber: "asc" } }, { orderIndex: "asc" }],
       }),
       prisma.assignment.findMany({
-        include: { lesson: true },
+        select: {
+          id: true,
+          classLevel: true,
+          section: true,
+          dueDate: true,
+          note: true,
+          lesson: { select: { title: true, topicType: true } },
+        },
         orderBy: { createdAt: "desc" },
       }),
       prisma.announcement.findMany({
-        include: { targetStudent: { include: { user: true } } },
+        select: {
+          id: true,
+          title: true,
+          message: true,
+          priority: true,
+          targetScope: true,
+          targetClassLevel: true,
+          targetSection: true,
+          createdAt: true,
+          targetStudent: {
+            select: {
+              classLevel: true,
+              section: true,
+              user: { select: { name: true } },
+            },
+          },
+        },
         orderBy: { createdAt: "desc" },
       }),
       prisma.parentMessage.findMany({
-        include: { parent: true, student: { include: { user: true } } },
+        select: {
+          id: true,
+          subject: true,
+          message: true,
+          createdAt: true,
+          parent: { select: { name: true } },
+          student: {
+            select: {
+              classLevel: true,
+              section: true,
+              user: { select: { name: true } },
+            },
+          },
+        },
         orderBy: { createdAt: "desc" },
       }),
     ]);

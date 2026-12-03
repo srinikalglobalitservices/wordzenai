@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Award, Crown, Star, Trophy } from "lucide-react";
 import { TOPICS, TopicType } from "@/lib/constants";
 import { getMonthInfoForWeek } from "@/lib/levels";
+import { stopSpeaking } from "@/lib/speech/browserSpeech";
 import {
   ComprehensionContent,
   ConversationContent,
@@ -60,6 +61,22 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
   const parsed = JSON.parse(lesson.contentJson);
   const isFinalTaskInLevel = levelContext && !levelContext.nextTaskId;
 
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  function handleTaskComplete(result: {
+    score: number;
+    starsEarned: number;
+    xpEarned: number;
+    feedback: string;
+  }) {
+    stopSpeaking();
+    setCompleted(result);
+  }
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
       {/* Duolingo-style Level Task Progress Bar */}
@@ -95,6 +112,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/student"
+          onClick={() => stopSpeaking()}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Level Path
@@ -103,7 +121,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
           <span
             className={`rounded-full border px-3 py-1 text-xs font-extrabold ${topic.bgSoftClass} ${topic.colorClass} ${topic.borderClass}`}
           >
-            {topic.emoji} {topic.label}
+            {topic.label}
           </span>
           <span className="rounded-full bg-slate-900 px-3 py-1 text-xs font-extrabold text-white">
             Class {lesson.classLevel} · Month {getMonthInfoForWeek(lesson.weekNumber).monthNumber} · Week {lesson.weekNumber}
@@ -128,10 +146,10 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
           </div>
           <h2 className="mt-4 font-display text-3xl font-extrabold text-slate-900">
             {isFinalTaskInLevel
-              ? `Level ${levelContext.levelNumber} Complete! 🎉`
+              ? `Level ${levelContext.levelNumber} Complete`
               : levelContext
-              ? `Task ${levelContext.taskIndex} Done! 🌟`
-              : "Awesome Job! 🎉"}
+              ? `Task ${levelContext.taskIndex} Completed`
+              : "Task Completed"}
           </h2>
           {isFinalTaskInLevel && (
             <p className="mt-1 text-sm font-extrabold text-emerald-700">
@@ -149,7 +167,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               </p>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3">
-              <p className="text-xs font-bold text-slate-500">Stars Earned</p>
+              <p className="text-xs font-bold text-slate-500">Gold Stars</p>
               <div className="mt-1 flex items-center justify-center gap-1">
                 {[1, 2, 3].map((n) => (
                   <Star
@@ -164,9 +182,9 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3">
-              <p className="text-xs font-bold text-slate-500">XP Gained</p>
+              <p className="text-xs font-bold text-slate-500">Points Earned</p>
               <p className="font-display text-2xl font-extrabold text-indigo-600">
-                +{completed.xpEarned} XP
+                +{completed.xpEarned} Points
               </p>
             </div>
           </div>
@@ -190,7 +208,10 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
             )}
             <button
               type="button"
-              onClick={() => setCompleted(null)}
+              onClick={() => {
+                stopSpeaking();
+                setCompleted(null);
+              }}
               className="rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-extrabold text-slate-700 hover:bg-slate-50"
             >
               Replay Task
@@ -204,7 +225,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as SpellingContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "REPEAT_SPEAK" && (
@@ -212,7 +233,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as RepeatSpeakContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "READING" && (
@@ -220,7 +241,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as ReadingContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "CONVERSATION" && (
@@ -228,7 +249,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as ConversationContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "FILL_BLANKS" && (
@@ -236,7 +257,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as FillBlanksContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "STORY_WRITING" && (
@@ -244,7 +265,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as StoryWritingContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "VOCABULARY" && (
@@ -252,7 +273,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as VocabularyContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "GRAMMAR" && (
@@ -260,7 +281,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as GrammarContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
           {lesson.topicType === "COMPREHENSION" && (
@@ -268,7 +289,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
               lessonId={lesson.id}
               classLevel={lesson.classLevel}
               content={parsed as ComprehensionContent}
-              onComplete={setCompleted}
+              onComplete={handleTaskComplete}
             />
           )}
         </>

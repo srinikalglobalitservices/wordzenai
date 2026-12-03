@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Sparkles, Volume2, XCircle } from "lucide-react";
 import { GrammarContent } from "@/lib/lesson-types";
-import { speakText } from "@/lib/speech/browserSpeech";
+import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
 
 interface Props {
   lessonId: string;
@@ -26,6 +26,13 @@ export function GrammarPlayer({ lessonId, classLevel, content, onComplete }: Pro
 
   const q = content.questions[index];
 
+  useEffect(() => {
+    stopSpeaking();
+    return () => {
+      stopSpeaking();
+    };
+  }, [index]);
+
   function handleSelect(opt: string) {
     if (selected) return;
     setSelected(opt);
@@ -35,6 +42,7 @@ export function GrammarPlayer({ lessonId, classLevel, content, onComplete }: Pro
   }
 
   async function handleNext() {
+    stopSpeaking();
     if (index < content.questions.length - 1) {
       setIndex((i) => i + 1);
       setSelected(null);
@@ -56,6 +64,7 @@ export function GrammarPlayer({ lessonId, classLevel, content, onComplete }: Pro
     });
     const data = await res.json();
     setSaving(false);
+    stopSpeaking();
     onComplete({
       score,
       starsEarned: data.starsEarned ?? 2,

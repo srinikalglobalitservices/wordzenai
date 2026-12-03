@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { CheckCircle2, Sparkles, Volume2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, CheckCircle2, Sparkles, Volume2 } from "lucide-react";
 import { VocabularyContent } from "@/lib/lesson-types";
-import { speakText } from "@/lib/speech/browserSpeech";
+import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
 
 interface Props {
   lessonId: string;
@@ -28,6 +28,12 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
 
   const currentCard = content.cards[quizIndex];
 
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
   function handleSpeakCard(word: string, sentence: string) {
     setHeardSet((prev) => ({ ...prev, [word]: true }));
     speakText(`${word}. ${sentence}`, { rate: 0.88 });
@@ -35,6 +41,7 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
 
   function handleAnswer(chosenWord: string) {
     if (selected) return;
+    stopSpeaking();
     setSelected(chosenWord);
     if (chosenWord === currentCard.word) {
       setCorrectCount((c) => c + 1);
@@ -42,6 +49,7 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
   }
 
   async function handleNextQuiz() {
+    stopSpeaking();
     if (quizIndex < content.cards.length - 1) {
       setQuizIndex((i) => i + 1);
       setSelected(null);
@@ -64,6 +72,7 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
     });
     const data = await res.json();
     setSaving(false);
+    stopSpeaking();
     onComplete({
       score,
       starsEarned: data.starsEarned ?? 2,
@@ -81,7 +90,7 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
               {content.theme}
             </h3>
             <p className="text-xs text-indigo-700">
-              Tap Listen on each Class {classLevel} word card, then play the Quick Match Quiz!
+              Tap Listen on each Class {classLevel} word card, then play the Quick Match Quiz.
             </p>
           </div>
           <span className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-indigo-700">
@@ -96,8 +105,10 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
               className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-2.5"
             >
               <div className="flex items-start justify-between">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-3xl">{card.emoji}</span>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                    <BookOpen className="h-5 w-5" />
+                  </span>
                   <div>
                     <h4 className="font-display text-xl font-extrabold text-slate-900">
                       {card.word}
@@ -111,6 +122,7 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
                   type="button"
                   onClick={() => handleSpeakCard(card.word, card.exampleSentence)}
                   className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700 hover:bg-indigo-100"
+                  title="Listen to word and sentence"
                 >
                   <Volume2 className="h-4 w-4" />
                 </button>
@@ -127,7 +139,10 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
         <div className="flex justify-end">
           <button
             type="button"
-            onClick={() => setQuizMode(true)}
+            onClick={() => {
+              stopSpeaking();
+              setQuizMode(true);
+            }}
             className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-extrabold text-white shadow-md hover:bg-indigo-700"
           >
             <Sparkles className="h-4 w-4" /> Start Quick Meaning Quiz
@@ -170,7 +185,6 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
                 : "border-slate-200 bg-slate-50 hover:border-indigo-400 hover:bg-indigo-50"
             }`}
           >
-            <span>{opt.emoji}</span>
             <span>{opt.word}</span>
           </button>
         ))}

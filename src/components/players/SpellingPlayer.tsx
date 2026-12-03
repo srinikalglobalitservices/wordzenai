@@ -1,9 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CheckCircle2, HelpCircle, RotateCcw, Sparkles, Volume2, XCircle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CheckCircle2,
+  Gauge,
+  HelpCircle,
+  MessageSquare,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  XCircle,
+} from "lucide-react";
 import { SpellingContent } from "@/lib/lesson-types";
-import { speakText } from "@/lib/speech/browserSpeech";
+import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
 
 interface Props {
   lessonId: string;
@@ -29,6 +38,10 @@ function scrambleWord(word: string): string[] {
   return letters;
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Props) {
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState("");
@@ -37,10 +50,25 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
   const [results, setResults] = useState<Array<{ word: string; correct: boolean; exampleSentence: string }>>([]);
   const [submitting, setSubmitting] = useState(false);
   const [startTime] = useState(() => Date.now());
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const current = content.words[index];
   const scrambledTiles = useMemo(() => scrambleWord(current.word), [current.word]);
   const [usedTileIndices, setUsedTileIndices] = useState<number[]>([]);
+
+  // Cancel any prior question's audio, focus input, and pronounce ONLY the active word cleanly
+  useEffect(() => {
+    stopSpeaking();
+    const timer = window.setTimeout(() => {
+      speakText(current.word, { rate: 0.9 });
+      inputRef.current?.focus();
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timer);
+      stopSpeaking();
+    };
+  }, [index, current.word]);
 
   function playWord(slow = false) {
     speakText(current.word, { rate: slow ? 0.65 : 0.9 });
@@ -71,13 +99,14 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
       { word: current.word, correct: isCorrect, exampleSentence: current.exampleSentence },
     ]);
     if (isCorrect) {
-      speakText(`Great spelling! ${current.word}`, { rate: 0.95 });
+      speakText(`Correct! ${current.word}`, { rate: 0.95 });
     } else {
-      speakText(`The spelling is ${current.word.split("").join(" ")}`, { rate: 0.8 });
+      speakText(`Check the spelling: ${current.word}`, { rate: 0.85 });
     }
   }
 
   async function handleNext() {
+    stopSpeaking();
     if (index < content.words.length - 1) {
       setIndex((i) => i + 1);
       setTyped("");
@@ -96,8 +125,8 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
     const masteredWords = results.filter((r) => r.correct).map((r) => r.word);
     const feedback =
       score >= 80
-        ? `Spelling Star! You spelled ${correctCount} out of ${content.words.length} Class ${classLevel} words accurately.`
-        : `Nice practice! You got ${correctCount}/${content.words.length}. Missed words were added to your Tricky Words list to review.`;
+        ? `Great accuracy! You spelled ${correctCount} out of ${content.words.length} Class ${classLevel} words correctly.`
+        : `Good practice! You got ${correctCount}/${content.words.length}. Missed words were added to your Tricky Words list to review.`;
 
     const res = await fetch("/api/lessons/attempt", {
       method: "POST",
@@ -114,6 +143,7 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
     });
     const data = await res.json();
     setSubmitting(false);
+    stopSpeaking();
     onComplete({
       score,
       starsEarned: data.starsEarned ?? 2,
@@ -158,21 +188,21 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
             onClick={() => playWord(true)}
             className="inline-flex items-center gap-2 rounded-2xl border border-amber-300 bg-white px-4 py-3 text-sm font-bold text-amber-800 hover:bg-amber-50 transition"
           >
-            🐢 Slow Phonics
+            <Gauge className="h-4 w-4" /> Slow Phonics
           </button>
           <button
             type="button"
             onClick={playSentence}
             className="inline-flex items-center gap-2 rounded-2xl border border-amber-300 bg-white px-4 py-3 text-sm font-bold text-amber-800 hover:bg-amber-50 transition"
           >
-            💬 Hear in Sentence
+            <MessageSquare className="h-4 w-4" /> Hear in Sentence
           </button>
         </div>
 
         <p className="mt-4 text-sm font-medium text-slate-700">
           Example: &ldquo;
           {current.exampleSentence.replace(
-            new RegExp(`\\b${current.word}\\b`, "gi"),
+            new RegExp(`\\b${escapeRegExp(current.word)}\\b`, "gi"),
             "______"
           )}
           &rdquo;
@@ -197,11 +227,18 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
       <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6">
         <div className="flex items-center gap-3">
           <input
+            ref={inputRef}
             type="text"
             value={typed}
             onChange={(e) => !checked && setTyped(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") handleCheck();
+              if (e.key === "Enter") {
+                if (checked) {
+                  void handleNext();
+                } else {
+                  handleCheck();
+                }
+              }
             }}
             placeholder="Type the spelling here..."
             disabled={Boolean(checked)}
@@ -299,7 +336,7 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
               {index < content.words.length - 1
                 ? "Next Word"
                 : submitting
-                ? "Saving Stars..."
+                ? "Saving Rewards..."
                 : "Finish Spelling Quest"}
             </button>
           )}

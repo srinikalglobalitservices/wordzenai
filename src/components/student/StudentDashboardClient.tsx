@@ -3,24 +3,38 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AudioLines,
   Award,
   BarChart3,
   Bell,
   BookOpen,
+  Bot,
+  Calendar,
   CheckCheck,
   CheckCircle2,
+  ClipboardList,
+  Clock,
+  Compass,
   Crown,
+  FileCheck,
+  FileText,
   Flame,
+  Layers,
   Lock,
   Megaphone,
   Menu,
+  MessageCircle,
   MessageSquareHeart,
   PanelLeftClose,
   PanelLeftOpen,
+  PenTool,
   Play,
+  Puzzle,
   Sparkles,
+  SpellCheck,
   Star,
   Trophy,
+  Type,
   Volume2,
   X,
 } from "lucide-react";
@@ -34,6 +48,47 @@ import {
 } from "@/lib/levels";
 import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
 import { Buddy3D, BuddyMood } from "@/components/student/Buddy3D";
+
+function getInitials(name: string): string {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "ST"
+  );
+}
+
+function TopicIcon({ type, className = "h-3.5 w-3.5" }: { type: TopicType; className?: string }) {
+  switch (type) {
+    case "SPELLING":
+      return <SpellCheck className={className} />;
+    case "REPEAT_SPEAK":
+      return <AudioLines className={className} />;
+    case "READING":
+      return <BookOpen className={className} />;
+    case "CONVERSATION":
+      return <MessageCircle className={className} />;
+    case "FILL_BLANKS":
+      return <Puzzle className={className} />;
+    case "STORY_WRITING":
+      return <PenTool className={className} />;
+    case "VOCABULARY":
+      return <Layers className={className} />;
+    case "GRAMMAR":
+      return <FileCheck className={className} />;
+    case "COMPREHENSION":
+      return <FileText className={className} />;
+  }
+}
+
+function getAnnouncementScopeLabel(scope: string, classLevel: number, section?: string | null) {
+  if (scope === "STUDENT") return "Direct Note";
+  if (scope === "CLASS") return `Class ${classLevel}${section ? `-${section}` : ""}`;
+  return "All Students";
+}
 
 interface UnitItem {
   id: string;
@@ -537,278 +592,280 @@ export function StudentDashboardClient({
     );
   }
 
+  const studentInitials = getInitials(student.name);
+
+  const learningNavItems = [
+    { key: "PATH" as const, icon: Compass, label: "Level Path", pill: `${completedLevelsCount}/${adventureLevels.length}`, iconColor: "text-slate-500" },
+    { key: "TOPICS" as const, icon: Layers, label: "All 9 Topics", pill: `${lessons.length}`, iconColor: "text-slate-500" },
+    { key: "TRICKY" as const, icon: Type, label: "Tricky Words", pill: `${trickyWords.filter((w) => !w.mastered).length}`, iconColor: "text-slate-500" },
+    { key: "STORYBOOK" as const, icon: Trophy, label: "Storybook & Badges", pill: `${stories.length}`, iconColor: "text-slate-500" },
+  ];
+
+  const classNavItems = [
+    {
+      key: "CLASS_PERF" as const,
+      icon: BarChart3,
+      label: `Class ${student.classLevel}-${student.section} Performance`,
+      pill:
+        classPerformance?.classAvgScore !== null && classPerformance?.classAvgScore !== undefined
+          ? `${classPerformance.classAvgScore}%`
+          : null,
+      pillStyle: "bg-sky-100 text-sky-800",
+      unread: 0,
+      iconColor: "text-sky-600",
+    },
+    {
+      key: "MESSAGES" as const,
+      icon: MessageSquareHeart,
+      label: "Teacher Messages",
+      pill: unreadMessageCount > 0 ? `${unreadMessageCount} new` : `${teacherMessages.length}`,
+      pillStyle: unreadMessageCount > 0 ? "bg-rose-600 text-white" : "bg-violet-100 text-violet-800",
+      unread: unreadMessageCount,
+      iconColor: "text-violet-600",
+    },
+    {
+      key: "ANNOUNCEMENTS" as const,
+      icon: Megaphone,
+      label: "Announcements",
+      pill: unreadAnnouncementCount > 0 ? `${unreadAnnouncementCount} new` : `${announcements.length}`,
+      pillStyle: unreadAnnouncementCount > 0 ? "bg-rose-600 text-white" : "bg-amber-100 text-amber-800",
+      unread: unreadAnnouncementCount,
+      iconColor: "text-amber-600",
+    },
+  ];
+
   const sidebarBody = (
-    <div className="space-y-4">
-      {/* Sidebar Header + Collapse + Alerts Bell */}
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-        <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-            Student Menu
-          </p>
-          <p className="font-display text-sm font-extrabold text-slate-900">
-            Class {student.classLevel} · Section {student.section}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="relative">
-            <button
-              type="button"
-              aria-label="Open notifications"
-              onClick={() => setNotifOpen((prev) => !prev)}
-              className={`relative flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold transition ${
-                totalUnreadCount > 0
-                  ? "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
-                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              <Bell className={`h-3.5 w-3.5 ${totalUnreadCount > 0 ? "animate-bounce text-rose-600" : ""}`} />
-              <span>Alerts</span>
-              {totalUnreadCount > 0 && (
-                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white">
-                  {totalUnreadCount}
-                </span>
-              )}
-            </button>
-
-            {notifOpen && (
-              <div className="absolute left-0 lg:left-0 mt-2 w-80 rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl z-50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-display text-sm font-extrabold text-slate-900">
-                      Notifications ({totalUnreadCount} unread)
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Teacher announcements & messages
-                    </p>
-                  </div>
-                  {totalUnreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => markScopeRead("ALL")}
-                      className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200"
-                    >
-                      <CheckCheck className="h-3.5 w-3.5" /> Mark read
-                    </button>
-                  )}
-                </div>
-
-                {allNotices.length === 0 ? (
-                  <p className="rounded-2xl bg-slate-50 p-4 text-center text-xs text-slate-500">
-                    No announcements or teacher messages yet.
-                  </p>
-                ) : (
-                  <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                    {allNotices.slice(0, 8).map((notice) => {
-                      const isUnread = seenLoaded && !seenSet.has(notice.key);
-                      return (
-                        <button
-                          key={notice.key}
-                          type="button"
-                          onClick={() =>
-                            handleSelectTab(notice.type === "ANNOUNCEMENT" ? "ANNOUNCEMENTS" : "MESSAGES")
-                          }
-                          className={`w-full rounded-2xl border p-3 text-left transition ${
-                            isUnread
-                              ? "border-rose-200 bg-rose-50/70 hover:bg-rose-50"
-                              : "border-slate-200 bg-slate-50/60 hover:bg-slate-100"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                                notice.type === "ANNOUNCEMENT"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-violet-100 text-violet-800"
-                              }`}
-                            >
-                              {notice.type === "ANNOUNCEMENT" ? "📢 Announcement" : "💬 Teacher Message"}
-                            </span>
-                            {isUnread && (
-                              <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                                NEW
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 font-display text-xs font-extrabold text-slate-900">
-                            {notice.title}
-                          </p>
-                          <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">{notice.body}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+    <div className="flex h-full flex-col justify-between gap-5">
+      <div className="space-y-5">
+        {/* Sidebar Header + Collapse + Alerts Bell */}
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Student Menu
+            </p>
+            <p className="font-display text-sm font-bold text-slate-900">
+              Class {student.classLevel} · Section {student.section}
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed(true)}
-            className="hidden lg:flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            title="Collapse sidebar"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Current Level Spotlight Card */}
-      <button
-        type="button"
-        onClick={() => {
-          handleSelectTab("PATH");
-          if (currentActiveLevel) {
-            setOpenLevelNum(currentActiveLevel.levelNumber);
-          }
-        }}
-        className="w-full flex items-center gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50 p-3 text-left transition hover:border-emerald-300 hover:shadow-xs"
-      >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-sm font-extrabold text-white shadow-xs">
-          L{currentActiveLevel?.levelNumber ?? 1}
-        </span>
-        <div className="min-w-0 leading-tight">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
-            Current Level
-          </p>
-          <p className="truncate font-display text-xs font-extrabold text-slate-900">
-            Level {currentActiveLevel?.levelNumber ?? 1} · M{currentActiveLevel?.monthNumber ?? 1}-W
-            {currentActiveLevel?.weekInMonth ?? 1}
-          </p>
-          <p className="text-[11px] font-semibold text-emerald-700">
-            {currentActiveLevel?.completedTasks ?? 0}/{currentActiveLevel?.totalTasks ?? 0} Tasks Done
-          </p>
-        </div>
-      </button>
-
-      {/* Group 1: Learning Journey */}
-      <div className="space-y-1">
-        <p className="px-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-          My Learning
-        </p>
-        {[
-          { key: "PATH" as const, icon: "🗺️", label: "Level Path", pill: `${completedLevelsCount}/${adventureLevels.length}` },
-          { key: "TOPICS" as const, icon: "🎯", label: "All 9 Topics", pill: `${lessons.length}` },
-          { key: "TRICKY" as const, icon: "🔤", label: "Tricky Words", pill: `${trickyWords.filter((w) => !w.mastered).length}` },
-          { key: "STORYBOOK" as const, icon: "🏆", label: "Storybook & Badges", pill: `${stories.length}` },
-        ].map((item) => {
-          const isActive = activeTab === item.key;
-          return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => handleSelectTab(item.key)}
-              className={`w-full flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left text-xs font-extrabold transition ${
-                isActive
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <span className="text-base leading-none">{item.icon}</span>
-                <span>{item.label}</span>
-              </span>
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                  isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+          <div className="flex items-center gap-1.5">
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Open notifications"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                className={`relative flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+                  totalUnreadCount > 0
+                    ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                {item.pill}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <Bell className={`h-3.5 w-3.5 ${totalUnreadCount > 0 ? "text-rose-600" : ""}`} />
+                <span>Alerts</span>
+                {totalUnreadCount > 0 && (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    {totalUnreadCount}
+                  </span>
+                )}
+              </button>
 
-      {/* Group 2: Class & Teacher Updates */}
-      <div className="space-y-1 border-t border-slate-100 pt-3">
-        <p className="px-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-          Class & Teacher
-        </p>
+              {notifOpen && (
+                <div className="absolute left-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl z-50 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-display text-sm font-bold text-slate-900">
+                        Notifications ({totalUnreadCount} unread)
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Teacher announcements and messages
+                      </p>
+                    </div>
+                    {totalUnreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => markScopeRead("ALL")}
+                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" /> Mark read
+                      </button>
+                    )}
+                  </div>
 
-        <button
-          type="button"
-          onClick={() => handleSelectTab("CLASS_PERF")}
-          className={`w-full flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left text-xs font-extrabold transition ${
-            activeTab === "CLASS_PERF"
-              ? "bg-slate-900 text-white shadow-xs"
-              : "text-slate-700 hover:bg-slate-100"
-          }`}
-        >
-          <span className="flex items-center gap-2.5">
-            <BarChart3 className="h-4 w-4 text-sky-500" />
-            <span>Class {student.classLevel}-{student.section} Performance</span>
-          </span>
-          {classPerformance?.classAvgScore !== null && classPerformance?.classAvgScore !== undefined && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                activeTab === "CLASS_PERF" ? "bg-white/20 text-white" : "bg-sky-100 text-sky-800"
-              }`}
+                  {allNotices.length === 0 ? (
+                    <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
+                      No announcements or teacher messages yet.
+                    </p>
+                  ) : (
+                    <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                      {allNotices.slice(0, 8).map((notice) => {
+                        const isUnread = seenLoaded && !seenSet.has(notice.key);
+                        return (
+                          <button
+                            key={notice.key}
+                            type="button"
+                            onClick={() =>
+                              handleSelectTab(notice.type === "ANNOUNCEMENT" ? "ANNOUNCEMENTS" : "MESSAGES")
+                            }
+                            className={`w-full rounded-xl border p-3 text-left transition ${
+                              isUnread
+                                ? "border-rose-200 bg-rose-50/70 hover:bg-rose-50"
+                                : "border-slate-200 bg-slate-50/60 hover:bg-slate-100"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  notice.type === "ANNOUNCEMENT"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-violet-100 text-violet-800"
+                                }`}
+                              >
+                                {notice.type === "ANNOUNCEMENT" ? (
+                                  <>
+                                    <Megaphone className="h-3 w-3" /> Announcement
+                                  </>
+                                ) : (
+                                  <>
+                                    <MessageSquareHeart className="h-3 w-3" /> Teacher Message
+                                  </>
+                                )}
+                              </span>
+                              {isUnread && (
+                                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                  NEW
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1.5 font-display text-xs font-bold text-slate-900">
+                              {notice.title}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">{notice.body}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(true)}
+              className="hidden lg:flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              title="Collapse sidebar"
             >
-              {classPerformance.classAvgScore}%
-            </span>
-          )}
-        </button>
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
 
+        {/* Current Level Spotlight Card */}
         <button
           type="button"
-          onClick={() => handleSelectTab("MESSAGES")}
-          className={`w-full flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left text-xs font-extrabold transition ${
-            activeTab === "MESSAGES"
-              ? "bg-slate-900 text-white shadow-xs"
-              : "text-slate-700 hover:bg-slate-100"
-          }`}
+          onClick={() => {
+            handleSelectTab("PATH");
+            if (currentActiveLevel) {
+              setOpenLevelNum(currentActiveLevel.levelNumber);
+            }
+          }}
+          className="w-full flex items-center gap-3 rounded-2xl border border-emerald-200/90 bg-emerald-50/70 p-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50"
         >
-          <span className="flex items-center gap-2.5">
-            <MessageSquareHeart className="h-4 w-4 text-violet-500" />
-            <span>Teacher Messages</span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs">
+            L{currentActiveLevel?.levelNumber ?? 1}
           </span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-              unreadMessageCount > 0
-                ? "bg-rose-500 text-white"
-                : activeTab === "MESSAGES"
-                ? "bg-white/20 text-white"
-                : "bg-violet-100 text-violet-800"
-            }`}
-          >
-            {unreadMessageCount > 0 ? `${unreadMessageCount} new` : teacherMessages.length}
-          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+              Current Level
+            </p>
+            <p className="truncate font-display text-xs font-bold text-slate-900">
+              Level {currentActiveLevel?.levelNumber ?? 1} · M{currentActiveLevel?.monthNumber ?? 1}-W
+              {currentActiveLevel?.weekInMonth ?? 1}
+            </p>
+            <p className="text-[11px] font-medium text-emerald-700">
+              {currentActiveLevel?.completedTasks ?? 0}/{currentActiveLevel?.totalTasks ?? 0} Tasks Done
+            </p>
+          </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => handleSelectTab("ANNOUNCEMENTS")}
-          className={`w-full flex items-center justify-between gap-2 rounded-2xl px-3 py-2.5 text-left text-xs font-extrabold transition ${
-            activeTab === "ANNOUNCEMENTS"
-              ? "bg-slate-900 text-white shadow-xs"
-              : "text-slate-700 hover:bg-slate-100"
-          }`}
-        >
-          <span className="flex items-center gap-2.5">
-            <Megaphone className="h-4 w-4 text-amber-500" />
-            <span>Announcements</span>
-          </span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-              unreadAnnouncementCount > 0
-                ? "bg-rose-500 text-white"
-                : activeTab === "ANNOUNCEMENTS"
-                ? "bg-white/20 text-white"
-                : "bg-amber-100 text-amber-800"
-            }`}
-          >
-            {unreadAnnouncementCount > 0 ? `${unreadAnnouncementCount} new` : announcements.length}
-          </span>
-        </button>
+        {/* Group 1: Learning Journey */}
+        <div className="space-y-1">
+          <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            My Learning
+          </p>
+          {learningNavItems.map((item) => {
+            const isActive = activeTab === item.key;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => handleSelectTab(item.key)}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                  isActive
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className={`h-4 w-4 ${isActive ? "text-white" : item.iconColor}`} />
+                  <span>{item.label}</span>
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {item.pill}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Group 2: Class & Teacher Updates */}
+        <div className="space-y-1 border-t border-slate-100 pt-3.5">
+          <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Class &amp; Teacher
+          </p>
+          {classNavItems.map((item) => {
+            const isActive = activeTab === item.key;
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => handleSelectTab(item.key)}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                  isActive
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className={`h-4 w-4 ${isActive ? "text-white" : item.iconColor}`} />
+                  <span>{item.label}</span>
+                </span>
+                {item.pill !== null && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      isActive && item.unread === 0 ? "bg-white/20 text-white" : item.pillStyle
+                    }`}
+                  >
+                    {item.pill}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Zeni Voice Trigger */}
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-slate-100 pt-3.5">
         <button
           type="button"
           onClick={() => speakWithBuddy(welcomeSpeech)}
-          className="w-full flex items-center justify-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs font-extrabold text-sky-800 transition hover:bg-sky-100"
+          className="w-full flex items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs font-bold text-sky-800 transition hover:bg-sky-100"
         >
           <Volume2 className="h-4 w-4" /> Hear Zeni Greeting
         </button>
@@ -817,17 +874,17 @@ export function StudentDashboardClient({
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+    <div className="w-full min-h-[calc(100vh-65px)]">
       {/* Mobile Sidebar Header Bar */}
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-xs lg:hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileSidebarOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-800"
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800"
         >
           <Menu className="h-4 w-4" /> Menu
         </button>
-        <span className="rounded-xl bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-800">
+        <span className="rounded-xl bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
           Level {currentActiveLevel?.levelNumber ?? 1} · Class {student.classLevel}-{student.section}
         </span>
         <button
@@ -835,7 +892,7 @@ export function StudentDashboardClient({
           onClick={() =>
             handleSelectTab(unreadMessageCount > 0 ? "MESSAGES" : "ANNOUNCEMENTS")
           }
-          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-extrabold ${
+          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold ${
             totalUnreadCount > 0 ? "bg-rose-50 text-rose-700" : "bg-slate-50 text-slate-600"
           }`}
         >
@@ -866,54 +923,143 @@ export function StudentDashboardClient({
         </div>
       )}
 
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        {/* Desktop Persistent Left Sidebar */}
+      <div className="flex flex-col lg:flex-row lg:items-stretch">
+        {/* Flush Edge-to-Edge Desktop Left Sidebar / Collapsed Icon Rail */}
         {!sidebarCollapsed ? (
           <aside
             aria-label="Student Portal Sidebar"
-            className="hidden lg:block w-72 shrink-0 sticky top-4 z-40 rounded-3xl border border-slate-200/90 bg-white p-4 shadow-sm"
+            className="hidden lg:flex lg:flex-col w-72 shrink-0 border-r border-slate-200 bg-white p-5 sticky top-[65px] h-[calc(100vh-65px)] z-30"
           >
             {sidebarBody}
           </aside>
         ) : (
-          <div className="hidden lg:flex shrink-0 sticky top-4 flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed(false)}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50"
-              title="Expand sidebar"
-            >
-              <PanelLeftOpen className="h-5 w-5" />
-            </button>
-            {totalUnreadCount > 0 && (
+          <aside
+            aria-label="Student Portal Sidebar"
+            className="hidden lg:flex w-16 shrink-0 border-r border-slate-200 bg-white py-4 sticky top-[65px] h-[calc(100vh-65px)] flex-col items-center justify-between z-30"
+          >
+            <div className="flex flex-col items-center gap-2">
               <button
                 type="button"
                 onClick={() => setSidebarCollapsed(false)}
-                className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-xs font-extrabold text-rose-700 shadow-xs"
-                title="Unread Alerts"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                title="Expand sidebar"
               >
-                {totalUnreadCount}
+                <PanelLeftOpen className="h-4 w-4" />
               </button>
-            )}
-          </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarCollapsed(false);
+                  setNotifOpen(true);
+                }}
+                className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                  totalUnreadCount > 0
+                    ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+                title={`Notifications (${totalUnreadCount} unread)`}
+              >
+                <Bell className="h-4 w-4" />
+                {totalUnreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                    {totalUnreadCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleSelectTab("PATH");
+                  if (currentActiveLevel) {
+                    setOpenLevelNum(currentActiveLevel.levelNumber);
+                  }
+                }}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+                title={`Current Level: Level ${currentActiveLevel?.levelNumber ?? 1}`}
+              >
+                L{currentActiveLevel?.levelNumber ?? 1}
+              </button>
+
+              <div className="my-1 h-px w-8 bg-slate-200" />
+
+              {learningNavItems.map((item) => {
+                const isActive = activeTab === item.key;
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => handleSelectTab(item.key)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                      isActive
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </button>
+                );
+              })}
+
+              <div className="my-1 h-px w-8 bg-slate-200" />
+
+              {classNavItems.map((item) => {
+                const isActive = activeTab === item.key;
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => handleSelectTab(item.key)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition ${
+                      isActive
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {item.unread > 0 && (
+                      <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-600" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => speakWithBuddy(welcomeSpeech)}
+              title="Hear Zeni Greeting"
+              aria-label="Hear Zeni Greeting"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100"
+            >
+              <Volume2 className="h-4 w-4" />
+            </button>
+          </aside>
         )}
 
         {/* Right Main Content Workspace */}
-        <main className="min-w-0 flex-1 space-y-5">
+        <main className="min-w-0 flex-1 bg-slate-50/70 p-4 sm:p-6 lg:p-7 space-y-6">
 
       {/* Live Unread Notification Banner */}
       {totalUnreadCount > 0 && !bannerDismissed && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 border-amber-300 bg-gradient-to-r from-amber-50 via-rose-50 to-violet-50 px-5 py-3.5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white px-5 py-3.5 shadow-xs">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-xs">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-xs">
               <Bell className="h-5 w-5" />
             </span>
             <div>
-              <p className="font-display text-sm font-extrabold text-slate-900">
-                🔔 {totalUnreadCount} New Update{totalUnreadCount === 1 ? "" : "s"} from Your Teacher!
+              <p className="font-display text-sm font-bold text-slate-900">
+                {totalUnreadCount} New Update{totalUnreadCount === 1 ? "" : "s"} from Your Teacher
               </p>
-              <p className="text-xs text-slate-700">
-                Latest: <span className="font-bold">{unreadNotices[0]?.title}</span> —{" "}
+              <p className="text-xs text-slate-600">
+                Latest: <span className="font-semibold text-slate-800">{unreadNotices[0]?.title}</span> —{" "}
                 {unreadNotices[0]?.body.slice(0, 90)}
                 {(unreadNotices[0]?.body.length ?? 0) > 90 ? "..." : ""}
               </p>
@@ -924,7 +1070,7 @@ export function StudentDashboardClient({
               <button
                 type="button"
                 onClick={() => handleSelectTab("MESSAGES")}
-                className="rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-violet-700"
+                className="rounded-xl bg-violet-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-violet-700"
               >
                 Read Teacher Messages ({unreadMessageCount})
               </button>
@@ -933,7 +1079,7 @@ export function StudentDashboardClient({
               <button
                 type="button"
                 onClick={() => handleSelectTab("ANNOUNCEMENTS")}
-                className="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-amber-700"
+                className="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700"
               >
                 View Announcements ({unreadAnnouncementCount})
               </button>
@@ -944,7 +1090,7 @@ export function StudentDashboardClient({
                 markScopeRead("ALL");
                 setBannerDismissed(true);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
             >
               Dismiss
             </button>
@@ -954,77 +1100,78 @@ export function StudentDashboardClient({
 
       {/* Hero Banner */}
       <div
-        className={`rounded-3xl bg-gradient-to-r ${classMeta.accentGradient} p-6 text-white shadow-lg sm:p-7`}
+        className={`rounded-2xl bg-gradient-to-r ${classMeta.accentGradient} p-6 text-white shadow-sm sm:p-7`}
       >
         <div className="flex flex-wrap items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white/20 text-4xl backdrop-blur">
-              {student.avatarEmoji}
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/30 bg-white/15 font-display text-xl font-bold text-white backdrop-blur">
+              {studentInitials}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-white/25 px-3 py-0.5 text-xs font-extrabold">
+                <span className="rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold">
                   {classMeta.name} · Section {student.section} · {classMeta.badgeTitle}
                 </span>
-                <span className="rounded-full bg-black/15 px-3 py-0.5 text-xs font-bold">
+                <span className="rounded-full bg-black/15 px-3 py-0.5 text-xs font-semibold">
                   Level {currentActiveLevel?.levelNumber ?? 1} · {student.academicYearName}
                 </span>
                 {classPerformance && (
-                  <span className="rounded-full bg-white/20 px-3 py-0.5 text-xs font-extrabold">
+                  <span className="rounded-full bg-white/20 px-3 py-0.5 text-xs font-bold">
                     Rank {classPerformance.studentRankInClass}/{classPerformance.totalClassStudents} in Class
                   </span>
                 )}
               </div>
-              <h1 className="mt-1.5 font-display text-2xl font-extrabold sm:text-3xl">
-                Hi {firstName}! Tap Level {currentActiveLevel?.levelNumber ?? 1} to Play
+              <h1 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+                Hi {firstName}, Ready for Level {currentActiveLevel?.levelNumber ?? 1}
               </h1>
-              <p className="mt-0.5 text-xs text-white/90 sm:text-sm">
-                Complete every task inside a round level to unlock the next level! · {completedLevelsCount}/
-                {adventureLevels.length} Levels Crowned
+              <p className="mt-1 text-xs text-white/90 sm:text-sm">
+                Complete every task inside a level to unlock the next milestone · {completedLevelsCount}/
+                {adventureLevels.length} Levels Completed
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <div className="rounded-2xl bg-white/20 px-4 py-2.5 text-center backdrop-blur">
-              <div className="flex items-center justify-center gap-1 font-display text-xl font-extrabold">
-                <Flame className="h-5 w-5 text-amber-200" /> {student.streakDays}
+            <div className="rounded-xl bg-white/15 px-4 py-2.5 text-center backdrop-blur">
+              <div className="flex items-center justify-center gap-1.5 font-display text-xl font-bold">
+                <Flame className="h-5 w-5 text-amber-200" /> {student.streakDays} {student.streakDays === 1 ? "Day" : "Days"}
               </div>
-              <p className="text-[11px] font-bold text-white/90">Streak</p>
+              <p className="text-[11px] font-semibold text-white/90">Days in a Row</p>
             </div>
-            <div className="rounded-2xl bg-white/20 px-4 py-2.5 text-center backdrop-blur">
-              <div className="flex items-center justify-center gap-1 font-display text-xl font-extrabold">
+            <div className="rounded-xl bg-white/15 px-4 py-2.5 text-center backdrop-blur">
+              <div className="flex items-center justify-center gap-1.5 font-display text-xl font-bold">
                 <Star className="h-5 w-5 fill-amber-300 text-amber-300" /> {student.stars}
               </div>
-              <p className="text-[11px] font-bold text-white/90">Stars</p>
+              <p className="text-[11px] font-semibold text-white/90">Gold Stars</p>
             </div>
-            <div className="rounded-2xl bg-white/20 px-4 py-2.5 text-center backdrop-blur">
-              <div className="flex items-center justify-center gap-1 font-display text-xl font-extrabold">
+            <div className="rounded-xl bg-white/15 px-4 py-2.5 text-center backdrop-blur">
+              <div className="flex items-center justify-center gap-1.5 font-display text-xl font-bold">
                 <Sparkles className="h-5 w-5 text-sky-100" /> {student.xp}
               </div>
-              <p className="text-[11px] font-bold text-white/90">XP</p>
+              <p className="text-[11px] font-semibold text-white/90">Total Points</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* TAB 1: DUOLINGO / CANDY CRUSH WINDING ROUND LEVEL PATH */}
+      {/* TAB 1: STRUCTURED LEVEL PATH */}
       {activeTab === "PATH" && (
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Winding Path Column with 3D Floating Scenery & 12-Month / 52-Week Tracker */}
-          <div className="relative overflow-hidden rounded-3xl border border-sky-200 bg-gradient-to-b from-sky-100/70 via-white to-emerald-50/60 p-6 shadow-sm lg:col-span-8">
-            <div className="relative z-10 mb-4 space-y-2.5 text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/90 px-4 py-1 text-xs font-extrabold text-sky-900 shadow-2xs">
-                📅 1-Year Academic Track: 12 Months · 52 Weeks (4–5 Weeks per Month)
+          {/* Winding Path Column with 12-Month / 52-Week Tracker */}
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-8">
+            <div className="relative z-10 mb-5 space-y-3 text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-sky-50 px-4 py-1 text-xs font-bold text-sky-900">
+                <Calendar className="h-3.5 w-3.5 text-sky-700" />
+                1-Year Academic Track: 12 Months · 52 Weeks (4–5 Weeks per Month)
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setSelectedMonth(0)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                     selectedMonth === 0
-                      ? "bg-sky-600 text-white shadow-xs"
-                      : "border border-sky-200 bg-white/90 text-sky-900 hover:bg-sky-50"
+                      ? "bg-slate-900 text-white shadow-xs"
+                      : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                   }`}
                 >
                   All 12 Months (52 Weeks)
@@ -1034,10 +1181,10 @@ export function StudentDashboardClient({
                     key={m}
                     type="button"
                     onClick={() => setSelectedMonth(m)}
-                    className={`rounded-xl px-2.5 py-1.5 text-xs font-extrabold transition ${
+                    className={`rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${
                       selectedMonth === m
-                        ? "bg-sky-600 text-white shadow-xs"
-                        : "border border-sky-200 bg-white/90 text-sky-900 hover:bg-sky-50"
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                     }`}
                   >
                     M{m}
@@ -1045,11 +1192,8 @@ export function StudentDashboardClient({
                 ))}
               </div>
             </div>
-            <div className="pointer-events-none absolute left-6 top-28 text-3xl opacity-80 animate-float-3d">☁️</div>
-            <div className="pointer-events-none absolute right-8 top-56 text-3xl opacity-85 animate-float-3d">🌟</div>
-            <div className="pointer-events-none absolute left-10 top-[440px] text-3xl opacity-80 animate-float-3d">🚀</div>
-            <div className="pointer-events-none absolute right-10 top-[700px] text-3xl opacity-80 animate-float-3d">🏆</div>
-            <div className="relative z-10 flex flex-col items-center pb-8">
+
+            <div className="relative z-10 flex flex-col items-center rounded-2xl bg-gradient-to-b from-slate-50/70 via-white to-sky-50/40 py-4 pb-8">
               {adventureLevels
                 .filter((lv) => selectedMonth === 0 || lv.monthNumber === selectedMonth)
                 .map((lv, idx) => renderLevelCard(lv, idx))}
@@ -1059,15 +1203,15 @@ export function StudentDashboardClient({
           {/* Right Sidebar: 3D Zeni Speaking Buddy + Current Level Tasks + Teacher Assignments */}
           <div className="space-y-5 lg:col-span-4">
             {/* 3D Interactive AI Mascot Card */}
-            <div className="rounded-3xl border-2 border-sky-200 bg-gradient-to-b from-sky-50 via-white to-indigo-50/70 p-5 shadow-md">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
               <div className="mb-2 flex items-center justify-between">
-                <span className="rounded-full bg-sky-100 px-3 py-0.5 text-[11px] font-extrabold text-sky-800">
-                  🤖 3D Pocket Buddy · Auto-Voice
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 text-[11px] font-bold text-sky-800">
+                  <Bot className="h-3.5 w-3.5" /> WordZen AI · Auto-Voice
                 </span>
                 <button
                   type="button"
                   onClick={() => speakWithBuddy(welcomeSpeech)}
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-sky-700 shadow-2xs hover:bg-sky-50"
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   <Volume2 className="h-3 w-3" /> Replay Voice
                 </button>
@@ -1101,59 +1245,56 @@ export function StudentDashboardClient({
                   value={quickSay}
                   onChange={(e) => setQuickSay(e.target.value)}
                   placeholder="Type a word for Zeni to say..."
-                  className="w-full rounded-xl border border-sky-200 bg-white px-3 py-2 text-xs font-semibold focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium focus:border-sky-500 focus:bg-white focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-xl bg-sky-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-sky-700"
+                  className="shrink-0 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
                 >
-                  Say!
+                  Say
                 </button>
               </form>
             </div>
             {announcements.length > 0 && (
-              <div className="rounded-3xl border border-amber-200 bg-amber-50/70 p-5 space-y-2.5">
-                <h3 className="font-display text-base font-extrabold text-amber-950">
-                  📢 Teacher Announcements
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 space-y-2.5">
+                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-amber-950">
+                  <Megaphone className="h-4 w-4 text-amber-700" />
+                  Teacher Announcements
                 </h3>
                 {announcements.map((an) => (
                   <div
                     key={an.id}
-                    className="rounded-2xl border border-amber-200 bg-white p-3.5 space-y-1"
+                    className="rounded-xl border border-amber-200/80 bg-white p-3.5 space-y-1"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                        {an.targetScope === "STUDENT"
-                          ? "🎯 Just for You"
-                          : an.targetScope === "CLASS"
-                          ? `🏫 Class ${student.classLevel}${an.targetSection ? `-${an.targetSection}` : ""}`
-                          : "🌍 All Students"}
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        {getAnnouncementScopeLabel(an.targetScope, student.classLevel, an.targetSection)}
                       </span>
-                      <span className="text-[10px] font-bold text-slate-400">
+                      <span className="text-[10px] font-semibold text-slate-400">
                         {an.teacherName}
                       </span>
                     </div>
-                    <p className="font-display text-xs font-extrabold text-slate-900">{an.title}</p>
+                    <p className="font-display text-xs font-bold text-slate-900">{an.title}</p>
                     <p className="text-xs text-slate-600">{an.message}</p>
                   </div>
                 ))}
               </div>
             )}
             {currentActiveLevel && (
-              <div className="rounded-3xl border border-emerald-200 bg-white p-5 shadow-xs space-y-3">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-extrabold text-emerald-800">
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-xs font-bold text-emerald-800">
                     Active: Level {currentActiveLevel.levelNumber}
                   </span>
-                  <span className="text-xs font-bold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500">
                     {currentActiveLevel.completedTasks}/{currentActiveLevel.totalTasks} done
                   </span>
                 </div>
-                <h2 className="font-display text-lg font-extrabold text-slate-900">
+                <h2 className="font-display text-base font-bold text-slate-900">
                   {currentActiveLevel.title}
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Finish all {currentActiveLevel.totalTasks} tasks inside this level to unlock Level{" "}
+                  Complete all {currentActiveLevel.totalTasks} tasks inside this level to unlock Level{" "}
                   {currentActiveLevel.levelNumber + 1}:
                 </p>
 
@@ -1166,22 +1307,22 @@ export function StudentDashboardClient({
                         <div
                           key={task.id}
                           title={task.lockReason || "Complete the previous task first"}
-                          className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-100/80 p-3 opacity-75"
+                          className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-100/80 p-3 opacity-75"
                         >
                           <div className="flex items-center gap-2.5">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-white text-slate-400 shadow-xs">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-400 shadow-xs">
                               <Lock className="h-3.5 w-3.5" />
                             </span>
                             <div>
-                              <p className="text-[11px] font-extrabold text-slate-500">
-                                {topic.emoji} {topic.shortLabel}
+                              <p className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                                <TopicIcon type={task.topicType} className="h-3 w-3" /> {topic.shortLabel}
                               </p>
-                              <p className="font-display text-xs font-extrabold text-slate-600">
+                              <p className="font-display text-xs font-bold text-slate-600">
                                 {task.title}
                               </p>
                             </div>
                           </div>
-                          <span className="rounded-xl bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500">
+                          <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500">
                             Finish T{tIdx}
                           </span>
                         </div>
@@ -1191,26 +1332,26 @@ export function StudentDashboardClient({
                       <Link
                         key={task.id}
                         href={`/student/lesson/${task.id}?level=${currentActiveLevel.levelNumber}`}
-                        className={`flex items-center justify-between rounded-2xl border p-3 transition hover:shadow-xs ${
+                        className={`flex items-center justify-between rounded-xl border p-3 transition hover:shadow-xs ${
                           done
                             ? "border-emerald-200 bg-emerald-50/60"
                             : `${topic.bgSoftClass} ${topic.borderClass}`
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-white text-sm font-extrabold shadow-xs">
-                            {done ? "✅" : tIdx + 1}
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-xs font-bold text-slate-800 shadow-xs">
+                            {done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : tIdx + 1}
                           </span>
                           <div>
-                            <p className="text-[11px] font-extrabold text-slate-600">
-                              {topic.emoji} {topic.shortLabel}
+                            <p className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600">
+                              <TopicIcon type={task.topicType} className="h-3 w-3" /> {topic.shortLabel}
                             </p>
-                            <p className="font-display text-xs font-extrabold text-slate-900">
+                            <p className="font-display text-xs font-bold text-slate-900">
                               {task.title}
                             </p>
                           </div>
                         </div>
-                        <span className="rounded-xl bg-white px-2.5 py-1 text-[11px] font-extrabold text-slate-800 shadow-xs">
+                        <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow-xs">
                           {done ? `${task.bestScore}% · Replay` : "Start"}
                         </span>
                       </Link>
@@ -1222,9 +1363,10 @@ export function StudentDashboardClient({
 
             {/* Teacher Assignments */}
             {assignments.length > 0 && (
-              <div className="rounded-3xl border border-violet-200 bg-violet-50/60 p-5 space-y-3">
-                <h3 className="font-display text-base font-extrabold text-violet-950">
-                  📌 Teacher Homework
+              <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-5 space-y-3">
+                <h3 className="flex items-center gap-2 font-display text-sm font-bold text-violet-950">
+                  <ClipboardList className="h-4 w-4 text-violet-700" />
+                  Teacher Homework
                 </h3>
                 {assignments.map((a) => {
                   const access = taskAccessMap.get(a.lessonId);
@@ -1234,21 +1376,21 @@ export function StudentDashboardClient({
                     return (
                       <div
                         key={a.id}
-                        className="block rounded-2xl border border-violet-200/70 bg-white/75 p-3.5 opacity-80"
+                        className="block rounded-xl border border-violet-200/70 bg-white/80 p-3.5 opacity-80"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-[11px] font-extrabold text-violet-700">
-                            {TOPICS[a.topicType].emoji} {TOPICS[a.topicType].label} · Due{" "}
-                            {formatDisplayDate(a.dueDate)}
+                          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-violet-700">
+                            <TopicIcon type={a.topicType} className="h-3 w-3" />
+                            {TOPICS[a.topicType].label} · Due {formatDisplayDate(a.dueDate)}
                           </p>
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                             <Lock className="h-3 w-3" /> Locked
                           </span>
                         </div>
-                        <p className="font-display text-sm font-extrabold text-slate-700">
+                        <p className="font-display text-sm font-bold text-slate-700">
                           {a.lessonTitle}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-slate-500">
+                        <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                           {access?.task.lockReason || "Complete earlier tasks first"}
                         </p>
                       </div>
@@ -1258,18 +1400,18 @@ export function StudentDashboardClient({
                     <Link
                       key={a.id}
                       href={`/student/lesson/${a.lessonId}?level=${access?.levelNumber ?? 1}`}
-                      className="block rounded-2xl border border-violet-200 bg-white p-3.5 hover:border-violet-400"
+                      className="block rounded-xl border border-violet-200 bg-white p-3.5 hover:border-violet-400"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[11px] font-extrabold text-violet-700">
-                          {TOPICS[a.topicType].emoji} {TOPICS[a.topicType].label} · Due{" "}
-                          {formatDisplayDate(a.dueDate)}
+                        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-violet-700">
+                          <TopicIcon type={a.topicType} className="h-3 w-3" />
+                          {TOPICS[a.topicType].label} · Due {formatDisplayDate(a.dueDate)}
                         </p>
-                        <span className="rounded-lg bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-800">
+                        <span className="rounded-lg bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">
                           {done ? `${access?.task.bestScore}% · Replay` : "Open"}
                         </span>
                       </div>
-                      <p className="font-display text-sm font-extrabold text-slate-900">
+                      <p className="font-display text-sm font-bold text-slate-900">
                         {a.lessonTitle}
                       </p>
                       {a.note && <p className="mt-0.5 text-xs text-slate-500">{a.note}</p>}
@@ -1287,193 +1429,157 @@ export function StudentDashboardClient({
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-2xl font-extrabold text-slate-900">
-                Class {student.classLevel} · Section {student.section} Performance
+              <h2 className="font-display text-2xl font-bold text-slate-900">
+                Class {student.classLevel} · Section {student.section} Leaderboard
               </h2>
               <p className="text-xs text-slate-500">
-                See how your Class {student.classLevel} and Section {student.section} classmates are performing across all 9 English skills
+                Your Class {student.classLevel} standing and rankings across Sections A &amp; B
               </p>
             </div>
             <button
               type="button"
               onClick={() => handleSelectTab("PATH")}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-extrabold text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               Back to Level {currentActiveLevel?.levelNumber ?? 1} →
             </button>
           </div>
 
           {!classPerformance ? (
-            <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
               Class performance analytics are loading for Class {student.classLevel}.
             </div>
           ) : (
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
                     Your Current Level
                   </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">
+                  <p className="mt-1 font-display text-2xl font-bold text-slate-900">
                     Level {currentActiveLevel?.levelNumber ?? 1}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-600">
+                  <p className="mt-1 text-xs font-medium text-slate-600">
                     Month {currentActiveLevel?.monthNumber ?? 1} · Week {currentActiveLevel?.weekInMonth ?? 1} (
                     {currentActiveLevel?.completedTasks ?? 0}/{currentActiveLevel?.totalTasks ?? 0} tasks)
                   </p>
                 </div>
 
-                <div className="rounded-3xl border border-sky-200 bg-sky-50/70 p-5">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">
+                <div className="rounded-2xl border border-sky-200 bg-sky-50/70 p-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
                     Class {classPerformance.classLevel} Overall Average
                   </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">
+                  <p className="mt-1 font-display text-2xl font-bold text-slate-900">
                     {classPerformance.classAvgScore !== null ? `${classPerformance.classAvgScore}%` : "—"}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-600">
+                  <p className="mt-1 text-xs font-medium text-slate-600">
                     {classPerformance.totalClassStudents} students · {classPerformance.totalClassAttempts} graded tasks
                   </p>
                 </div>
 
-                <div className="rounded-3xl border border-indigo-200 bg-indigo-50/70 p-5">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700">
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
                     Section {classPerformance.section} Average
                   </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">
+                  <p className="mt-1 font-display text-2xl font-bold text-slate-900">
                     {classPerformance.sectionAvgScore !== null ? `${classPerformance.sectionAvgScore}%` : "—"}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-600">
+                  <p className="mt-1 text-xs font-medium text-slate-600">
                     Rank {classPerformance.studentRankInSection} of {classPerformance.totalSectionStudents} in Sec{" "}
                     {classPerformance.section}
                   </p>
                 </div>
 
-                <div className="rounded-3xl border border-amber-200 bg-amber-50/70 p-5">
-                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
                     Your Class Rank
                   </p>
-                  <p className="mt-1 font-display text-2xl font-extrabold text-slate-900">
+                  <p className="mt-1 font-display text-2xl font-bold text-slate-900">
                     Rank {classPerformance.studentRankInClass} / {classPerformance.totalClassStudents}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-600">
-                    {student.xp} XP · {student.stars} Stars · {student.streakDays}d streak
+                  <p className="mt-1 text-xs font-medium text-slate-600">
+                    {student.xp} Points · {student.stars} Gold Stars · {student.streakDays} Days in a Row
                   </p>
                 </div>
               </div>
 
-              <div className="grid gap-6 lg:grid-cols-12">
-                {/* 9-Skill Class vs Student Breakdown */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs space-y-4 lg:col-span-7">
+              {/* Full-Width Classmates Leaderboard */}
+              <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4">
                   <div>
-                    <h3 className="font-display text-lg font-extrabold text-slate-900">
-                      9-Skill Class {classPerformance.classLevel} vs Your Score
+                    <h3 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+                      <Trophy className="h-5 w-5 text-amber-500" />
+                      Class {classPerformance.classLevel} Leaderboard
                     </h3>
                     <p className="text-xs text-slate-500">
-                      Compare your personal accuracy against your Class {classPerformance.classLevel} average
+                      Sections A &amp; B ranked by Points &amp; Gold Stars
                     </p>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {classPerformance.topicAverages.map((item) => {
-                      const topic = TOPICS[item.topicType];
-                      return (
-                        <div
-                          key={item.topicType}
-                          className="rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold text-slate-900">
-                              {topic.emoji} {topic.shortLabel}
-                            </span>
-                            <span className="text-[11px] font-bold text-slate-500">
-                              {item.classCount} class tries
-                            </span>
-                          </div>
-                          <div className="space-y-1.5 text-[11px]">
-                            <div>
-                              <div className="flex justify-between font-bold text-sky-800">
-                                <span>Class Avg</span>
-                                <span>{item.classAvg !== null ? `${item.classAvg}%` : "—"}</span>
-                              </div>
-                              <div className="mt-0.5 h-2 rounded-full bg-slate-200 overflow-hidden">
-                                <div
-                                  className="h-full rounded-full bg-sky-500"
-                                  style={{ width: `${item.classAvg ?? 0}%` }}
-                                />
-                              </div>
-                            </div>
-                            <div>
-                              <div className="flex justify-between font-bold text-emerald-700">
-                                <span>Your Avg</span>
-                                <span>{item.myAvg !== null ? `${item.myAvg}%` : "Not tried"}</span>
-                              </div>
-                              <div className="mt-0.5 h-2 rounded-full bg-slate-200 overflow-hidden">
-                                <div
-                                  className="h-full rounded-full bg-emerald-500"
-                                  style={{ width: `${item.myAvg ?? 0}%` }}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+                    {classPerformance.peers.length} Students
+                  </span>
                 </div>
 
-                {/* Classmates Leaderboard */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs space-y-4 lg:col-span-5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-display text-lg font-extrabold text-slate-900">
-                        <Trophy className="mr-1.5 inline h-5 w-5 text-amber-500" />
-                        Class {classPerformance.classLevel} Leaderboard
-                      </h3>
-                      <p className="text-xs text-slate-500">Sections A & B ranked by XP & Stars</p>
-                    </div>
-                  </div>
-                  <div className="space-y-2.5">
-                    {classPerformance.peers.map((peer) => (
-                      <div
-                        key={`${peer.rank}-${peer.name}`}
-                        className={`flex items-center justify-between rounded-2xl border p-3 ${
-                          peer.isCurrentStudent
-                            ? "border-emerald-300 bg-emerald-50/80 shadow-2xs"
-                            : "border-slate-100 bg-slate-50/60"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-extrabold ${
-                              peer.rank === 1
-                                ? "bg-amber-400 text-amber-950"
-                                : peer.isCurrentStudent
-                                ? "bg-emerald-600 text-white"
-                                : "bg-white text-slate-700 border border-slate-200"
-                            }`}
-                          >
-                            {peer.rank}
-                          </span>
-                          <span className="text-2xl">{peer.avatarEmoji}</span>
-                          <div>
-                            <p className="font-display text-xs font-extrabold text-slate-900">
-                              {peer.name}{" "}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-6 py-3">Rank</th>
+                        <th className="px-6 py-3">Student</th>
+                        <th className="px-6 py-3">Section</th>
+                        <th className="px-6 py-3">Points / Stars</th>
+                        <th className="px-6 py-3 text-right">Avg Score</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {classPerformance.peers.map((peer) => (
+                        <tr
+                          key={`${peer.rank}-${peer.name}`}
+                          className={peer.isCurrentStudent ? "bg-emerald-50/70" : "hover:bg-slate-50/60"}
+                        >
+                          <td className="px-6 py-3.5">
+                            <span
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold ${
+                                peer.rank === 1
+                                  ? "bg-amber-400 text-amber-950"
+                                  : peer.isCurrentStudent
+                                  ? "bg-emerald-600 text-white"
+                                  : "border border-slate-200 bg-white text-slate-700"
+                              }`}
+                            >
+                              {peer.rank}
+                            </span>
+                          </td>
+                          <td className="px-6 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[11px] font-bold text-white">
+                                {getInitials(peer.name)}
+                              </span>
+                              <span className="font-display text-sm font-bold text-slate-900">
+                                {peer.name}
+                              </span>
                               {peer.isCurrentStudent && (
-                                <span className="ml-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">
+                                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                                   You
                                 </span>
                               )}
-                            </p>
-                            <p className="text-[11px] font-semibold text-slate-500">
-                              Sec {peer.section} · {peer.xp} XP · {peer.stars} ⭐
-                            </p>
-                          </div>
-                        </div>
-                        <span className="rounded-xl bg-white px-2.5 py-1 text-xs font-extrabold text-slate-800 border border-slate-200">
-                          {peer.avgScore !== null ? `${peer.avgScore}%` : "New"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-3.5 text-xs font-semibold text-slate-600">
+                            Class {classPerformance.classLevel}-{peer.section}
+                          </td>
+                          <td className="px-6 py-3.5 text-xs font-medium text-slate-600">
+                            {peer.xp} Points · {peer.stars} Gold Stars
+                          </td>
+                          <td className="px-6 py-3.5 text-right">
+                            <span className="inline-flex rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800">
+                              {peer.avgScore !== null ? `${peer.avgScore}%` : "New"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </>
@@ -1605,12 +1711,8 @@ export function StudentDashboardClient({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800">
-                          {an.targetScope === "STUDENT"
-                            ? "🎯 Just for You"
-                            : an.targetScope === "CLASS"
-                            ? `🏫 Class ${student.classLevel}${an.targetSection ? `-${an.targetSection}` : ""}`
-                            : "🌍 All Students"}
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                          {getAnnouncementScopeLabel(an.targetScope, student.classLevel, an.targetSection)}
                         </span>
                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-700">
                           {an.priority}
@@ -1674,13 +1776,14 @@ export function StudentDashboardClient({
                 key={t.type}
                 type="button"
                 onClick={() => setSelectedTopic(t.type)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                   selectedTopic === t.type
                     ? "bg-indigo-600 text-white"
                     : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                {t.emoji} {t.shortLabel}
+                <TopicIcon type={t.type} className="h-3.5 w-3.5" />
+                {t.shortLabel}
               </button>
             ))}
           </div>
@@ -1703,15 +1806,15 @@ export function StudentDashboardClient({
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${t.bgSoftClass} ${t.colorClass} ${t.borderClass}`}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${t.bgSoftClass} ${t.colorClass} ${t.borderClass}`}
                       >
-                        {t.emoji} {t.label}
+                        <TopicIcon type={lesson.topicType} className="h-3 w-3" /> {t.label}
                       </span>
-                      <span className="text-[11px] font-bold text-slate-400">
+                      <span className="text-[11px] font-semibold text-slate-400">
                         Month {getMonthInfoForWeek(lesson.weekNumber).monthNumber} · Week {lesson.weekNumber}
                       </span>
                     </div>
-                    <h3 className="mt-3 font-display text-lg font-extrabold text-slate-900">
+                    <h3 className="mt-3 font-display text-lg font-bold text-slate-900">
                       {lesson.title}
                     </h3>
                     <p className="mt-1 text-xs text-slate-600">{lesson.subtitle}</p>
@@ -1719,16 +1822,16 @@ export function StudentDashboardClient({
 
                   <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                     {lesson.bestScore !== null ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-600">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600">
                         <CheckCircle2 className="h-4 w-4" /> Best: {lesson.bestScore}%
                       </span>
                     ) : !unlocked ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
                         <Lock className="h-3.5 w-3.5" /> {lockReason}
                       </span>
                     ) : (
-                      <span className="text-xs font-bold text-slate-500">
-                        ⏱ {lesson.estimatedMinutes}m · +{lesson.xpReward} XP
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+                        <Clock className="h-3.5 w-3.5" /> {lesson.estimatedMinutes}m · +{lesson.xpReward} Points
                       </span>
                     )}
                     {unlocked ? (
@@ -1779,8 +1882,14 @@ export function StudentDashboardClient({
                     <p className="text-xs text-slate-600">
                       {tw.exampleSentence || `Class ${student.classLevel} practice word`}
                     </p>
-                    <span className="mt-1 inline-block text-[11px] font-bold text-amber-800">
-                      {tw.mastered ? "✅ Mastered" : `Practicing (${tw.mistakeCount}x)`}
+                    <span className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
+                      {tw.mastered ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Mastered
+                        </>
+                      ) : (
+                        `Practicing (${tw.mistakeCount}x)`
+                      )}
                     </span>
                   </div>
                   <button
@@ -1838,7 +1947,7 @@ export function StudentDashboardClient({
                     </button>
                     {st.teacherNote && (
                       <span className="rounded-xl bg-violet-50 px-3 py-1 text-xs font-bold text-violet-800">
-                        👩‍🏫 Teacher: {st.teacherNote}
+                        Teacher: {st.teacherNote}
                       </span>
                     )}
                   </div>
@@ -1862,7 +1971,13 @@ export function StudentDashboardClient({
                       : "border-slate-200 bg-slate-100/70 opacity-60"
                   }`}
                 >
-                  <span className="text-3xl">{b.icon}</span>
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      b.earned ? "bg-amber-100 text-amber-700" : "bg-slate-200 text-slate-500"
+                    }`}
+                  >
+                    <Award className="h-5 w-5" />
+                  </span>
                   <div>
                     <p className="font-display text-sm font-extrabold text-slate-900">{b.name}</p>
                     <p className="text-xs text-slate-600">{b.description}</p>
@@ -1920,13 +2035,14 @@ export function StudentDashboardClient({
                               <Lock className="h-4 w-4" />
                             </span>
                             <div>
-                              <p className="text-xs font-extrabold text-slate-500">
-                                Task {idx + 1} · {topic.emoji} {topic.label}
+                              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                                <TopicIcon type={task.topicType} className="h-3.5 w-3.5" />
+                                Task {idx + 1} · {topic.label}
                               </p>
-                              <p className="font-display text-sm font-extrabold text-slate-600">
+                              <p className="font-display text-sm font-bold text-slate-600">
                                 {task.title}
                               </p>
-                              <p className="text-[11px] font-semibold text-slate-500">
+                              <p className="text-[11px] font-medium text-slate-500">
                                 Finish Task {idx} first to unlock
                               </p>
                             </div>
@@ -1948,12 +2064,13 @@ export function StudentDashboardClient({
                         }`}
                       >
                         <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-sm font-extrabold shadow-xs">
-                            {done ? "✅" : `T${idx + 1}`}
+                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-sm font-bold shadow-xs">
+                            {done ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : `T${idx + 1}`}
                           </span>
                           <div>
-                            <p className={`text-xs font-extrabold ${topic.colorClass}`}>
-                              Task {idx + 1} · {topic.emoji} {topic.label}
+                            <p className={`inline-flex items-center gap-1.5 text-xs font-bold ${topic.colorClass}`}>
+                              <TopicIcon type={task.topicType} className="h-3.5 w-3.5" />
+                              Task {idx + 1} · {topic.label}
                             </p>
                             <p className="font-display text-sm font-extrabold text-slate-900">
                               {task.title}

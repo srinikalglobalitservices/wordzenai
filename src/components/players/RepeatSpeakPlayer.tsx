@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Mic, MicOff, Sparkles, Volume2 } from "lucide-react";
+import { CheckCircle2, Gauge, Mic, MicOff, Sparkles, Volume2 } from "lucide-react";
 import { RepeatSpeakContent } from "@/lib/lesson-types";
 import { ReadingEvaluation } from "@/lib/ai/tutor";
 import {
@@ -54,12 +54,24 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
   }
 
   useEffect(() => {
+    stopSpeaking();
     itemStartRef.current = Date.now();
+    const timer = window.setTimeout(() => {
+      setIsSpeaking(true);
+      speakText(item.promptText, {
+        kidTone: true,
+        rate: 0.92,
+        pitch: 1.25,
+        onEnd: () => setIsSpeaking(false),
+      });
+    }, 180);
+
     return () => {
+      window.clearTimeout(timer);
       stopSpeaking();
       recognizerRef.current?.stop();
     };
-  }, [index]);
+  }, [index, item.promptText]);
 
   function toggleMic() {
     if (isListening) {
@@ -110,6 +122,10 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
   }
 
   async function handleNext() {
+    stopSpeaking();
+    recognizerRef.current?.stop();
+    setIsListening(false);
+    setIsSpeaking(false);
     if (index < content.items.length - 1) {
       setIndex((i) => i + 1);
       setSpokenText("");
@@ -191,7 +207,7 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
             personaName="Tap WordZen to Listen"
             speechBubble={
               isListening
-                ? "I'm listening! Repeat after me! 🎙️"
+                ? "I'm listening. Repeat after me."
                 : isSpeaking
                 ? item.promptText
                 : `Tap Listen, then say: "${item.promptText}"`
@@ -204,7 +220,7 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
         <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 lg:col-span-7">
           <div className="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-5 text-center">
             <span className="rounded-full bg-white px-3 py-0.5 text-[11px] font-extrabold uppercase text-cyan-800">
-              {item.kind === "word" ? "🔤 Repeat This Word" : "💬 Repeat This Sentence"}
+              {item.kind === "word" ? "Repeat This Word" : "Repeat This Sentence"}
             </span>
             <p className="mt-3 font-display text-2xl font-extrabold text-slate-900 sm:text-3xl">
               &ldquo;{item.promptText}&rdquo;
@@ -226,7 +242,7 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
                 onClick={() => playPrompt(0.7)}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-300 bg-white px-4 py-2 text-xs font-extrabold text-cyan-900 hover:bg-cyan-50"
               >
-                🐢 Listen Slow
+                <Gauge className="h-4 w-4" /> Listen Slow
               </button>
             </div>
           </div>

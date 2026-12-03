@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Send, Sparkles, Volume2 } from "lucide-react";
+import { Bot, Lightbulb, Mic, MicOff, Send, Sparkles, Volume2 } from "lucide-react";
 import { ConversationContent } from "@/lib/lesson-types";
 import {
   speakText,
@@ -137,6 +137,8 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
     });
     const data = await res.json();
     setSaving(false);
+    stopSpeaking();
+    recognizerRef.current?.stop();
     onComplete({
       score: latestScore,
       starsEarned: data.starsEarned ?? 3,
@@ -161,8 +163,8 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-3xl shadow-xs">
-            {content.aiEmoji}
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-emerald-700 shadow-xs">
+            <Bot className="h-6 w-6" />
           </span>
           <div>
             <h3 className="font-display text-lg font-extrabold text-emerald-950">
@@ -189,11 +191,11 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
             personaName={`${content.aiPersona} · Tap to Replay`}
             speechBubble={
               isListening
-                ? "I'm listening! Speak clearly... 🎤"
+                ? "I'm listening. Speak clearly..."
                 : thinking
-                ? "Thinking of a reply... ✨"
+                ? "Thinking of a reply..."
                 : isSpeaking
-                ? "Listen to me speak! 🔊"
+                ? "Listen carefully..."
                 : lastAiLine.length > 90
                 ? `${lastAiLine.slice(0, 88)}...`
                 : lastAiLine
@@ -237,8 +239,8 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
                   </div>
                 </div>
                 {msg.tip && (
-                  <span className="mt-1 rounded-xl bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 border border-amber-200">
-                    💡 {msg.tip}
+                  <span className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 border border-amber-200">
+                    <Lightbulb className="h-3.5 w-3.5 shrink-0" /> {msg.tip}
                   </span>
                 )}
               </div>
@@ -309,7 +311,7 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
             <div className="flex items-center justify-between rounded-2xl border border-emerald-300 bg-emerald-50 p-5">
               <div>
                 <p className="font-display text-lg font-extrabold text-emerald-950">
-                  Conversation Complete! 🎉
+                  Conversation Complete
                 </p>
                 <p className="text-xs text-emerald-800">
                   Speaking Confidence Score: <strong>{latestScore}%</strong>
@@ -322,7 +324,7 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
                 className="inline-flex items-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-extrabold text-white shadow-md hover:bg-emerald-700"
               >
                 <Sparkles className="h-4 w-4" />
-                {saving ? "Saving..." : "Claim Stars & Finish"}
+                {saving ? "Saving..." : "Save Points & Finish"}
               </button>
             </div>
           )}

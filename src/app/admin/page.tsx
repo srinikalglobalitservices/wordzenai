@@ -9,16 +9,32 @@ export default async function AdminPortalPage() {
 
   const [users, lessons, attemptsCount, activeYear, safetySetting] = await Promise.all([
     prisma.user.findMany({
-      include: { studentProfile: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        avatarEmoji: true,
+        isActive: true,
+        studentProfile: { select: { classLevel: true, classCode: true, pinCode: true } },
+      },
       orderBy: { createdAt: "desc" },
     }),
     prisma.lesson.findMany({
-      include: { unit: true },
+      select: {
+        id: true,
+        classLevel: true,
+        topicType: true,
+        title: true,
+        isPublished: true,
+        isCustom: true,
+        unit: { select: { weekNumber: true } },
+      },
       orderBy: [{ classLevel: "asc" }, { unit: { weekNumber: "asc" } }, { orderIndex: "asc" }],
     }),
     prisma.lessonAttempt.count(),
-    prisma.academicYear.findFirst({ where: { isActive: true } }),
-    prisma.platformSetting.findUnique({ where: { key: "ai_safety" } }),
+    prisma.academicYear.findFirst({ where: { isActive: true }, select: { name: true } }),
+    prisma.platformSetting.findUnique({ where: { key: "ai_safety" }, select: { valueJson: true } }),
   ]);
 
   const safetyConfig = safetySetting

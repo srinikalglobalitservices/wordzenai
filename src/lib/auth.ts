@@ -76,15 +76,26 @@ export async function getSessionUser() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      avatarEmoji: true,
+      isActive: true,
       studentProfile: {
-        include: { academicYear: true },
+        include: { academicYear: { select: { name: true } } },
       },
       teacherClasses: true,
       parentLinks: {
-        include: {
+        select: {
           student: {
-            include: { user: true, academicYear: true },
+            select: {
+              id: true,
+              classLevel: true,
+              user: { select: { name: true, avatarEmoji: true } },
+              academicYear: { select: { name: true } },
+            },
           },
         },
       },

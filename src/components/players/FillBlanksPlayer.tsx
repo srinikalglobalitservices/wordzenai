@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, HelpCircle, Sparkles, Volume2, XCircle } from "lucide-react";
 import { FillBlanksContent } from "@/lib/lesson-types";
-import { speakText } from "@/lib/speech/browserSpeech";
+import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
 
 interface Props {
   lessonId: string;
@@ -25,8 +25,17 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
   const [correctCount, setCorrectCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [startTime] = useState(() => Date.now());
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const item = content.items[index];
+
+  useEffect(() => {
+    stopSpeaking();
+    inputRef.current?.focus();
+    return () => {
+      stopSpeaking();
+    };
+  }, [index]);
 
   function handleCheck(selectedValue?: string) {
     if (checked) return;
@@ -42,6 +51,7 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
   }
 
   async function handleNext() {
+    stopSpeaking();
     if (index < content.items.length - 1) {
       setIndex((i) => i + 1);
       setAnswerInput("");
@@ -70,6 +80,7 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
     });
     const data = await res.json();
     setSaving(false);
+    stopSpeaking();
     onComplete({
       score,
       starsEarned: data.starsEarned ?? 2,
@@ -134,13 +145,18 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
         ) : (
           <div className="flex flex-wrap gap-3">
             <input
+              ref={inputRef}
               type="text"
               value={answerInput}
               onChange={(e) => !checked && setAnswerInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") handleCheck();
+                if (e.key === "Enter") {
+                  if (checked) void handleNext();
+                  else handleCheck();
+                }
               }}
               disabled={Boolean(checked)}
+              autoFocus
               placeholder="Type the exact missing word..."
               className="flex-1 rounded-2xl border-2 border-slate-200 px-4 py-3 font-display text-lg font-bold focus:border-violet-500 focus:outline-none"
             />

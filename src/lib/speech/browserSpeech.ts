@@ -1,5 +1,8 @@
 "use client";
 
+let speechGeneration = 0;
+let pendingSpeakTimer: ReturnType<typeof setTimeout> | null = null;
+
 export function speakText(
   text: string,
   options?: {
@@ -15,6 +18,14 @@ export function speakText(
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     options?.onEnd?.();
     return;
+  }
+
+  speechGeneration += 1;
+  const myGeneration = speechGeneration;
+
+  if (pendingSpeakTimer) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
   }
 
   const synth = window.speechSynthesis;
@@ -48,12 +59,14 @@ export function speakText(
   let finished = false;
 
   utterance.onstart = () => {
+    if (myGeneration !== speechGeneration) return;
     hasStarted = true;
     options?.onStart?.();
   };
 
   if (options?.onWordBoundary) {
     utterance.onboundary = (event) => {
+      if (myGeneration !== speechGeneration) return;
       if (event.name === "word") {
         options.onWordBoundary?.(event.charIndex);
       }
@@ -63,12 +76,14 @@ export function speakText(
   utterance.onend = () => {
     if (finished) return;
     finished = true;
+    if (myGeneration !== speechGeneration) return;
     options?.onEnd?.();
   };
 
   utterance.onerror = (event) => {
     if (finished) return;
     finished = true;
+    if (myGeneration !== speechGeneration) return;
     if (event.error === "not-allowed" || !hasStarted) {
       options?.onBlocked?.();
       return;
@@ -77,6 +92,8 @@ export function speakText(
   };
 
   const startSpeak = () => {
+    pendingSpeakTimer = null;
+    if (myGeneration !== speechGeneration) return;
     assignPreferredVoice();
     synth.speak(utterance);
     // Workaround for Chromium/Windows speechSynthesis occasionally sticking in paused state
@@ -85,7 +102,7 @@ export function speakText(
     }
     if (options?.onBlocked) {
       setTimeout(() => {
-        if (!hasStarted && !finished && !synth.speaking) {
+        if (myGeneration === speechGeneration && !hasStarted && !finished && !synth.speaking) {
           options.onBlocked?.();
         }
       }, 850);
@@ -94,13 +111,18 @@ export function speakText(
 
   // Synchronous start keeps browser user-gesture activation intact; defer slightly only after cancel()
   if (neededCancel) {
-    setTimeout(startSpeak, 60);
+    pendingSpeakTimer = setTimeout(startSpeak, 60);
   } else {
     startSpeak();
   }
 }
 
 export function stopSpeaking() {
+  speechGeneration += 1;
+  if (pendingSpeakTimer) {
+    clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }

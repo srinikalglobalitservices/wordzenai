@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Mic, MicOff, Sparkles, Square, Volume2 } from "lucide-react";
+import { Gauge, Mic, MicOff, Sparkles, Square, Volume2 } from "lucide-react";
 import { ReadingContent } from "@/lib/lesson-types";
 import { ReadingEvaluation } from "@/lib/ai/tutor";
 import {
@@ -133,6 +133,8 @@ export function ReadingPlayer({ lessonId, classLevel, content, onComplete }: Pro
     });
     const saved = await res.json();
     setSaving(false);
+    stopSpeaking();
+    recognizerRef.current?.stop();
     onComplete({
       score: evaluation.accuracyPercent,
       starsEarned: saved.starsEarned ?? evaluation.starsEarned,
@@ -157,7 +159,7 @@ export function ReadingPlayer({ lessonId, classLevel, content, onComplete }: Pro
             onClick={() => handleListenModel(0.75)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100"
           >
-            🐢 Slow Read (0.75x)
+            <Gauge className="h-4 w-4" /> Slow Read (0.75x)
           </button>
           <button
             type="button"
