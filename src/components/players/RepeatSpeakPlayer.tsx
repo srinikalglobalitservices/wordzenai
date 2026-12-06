@@ -12,6 +12,7 @@ import {
   stopSpeaking,
 } from "@/lib/speech/browserSpeech";
 import { Buddy3D, BuddyMood } from "@/components/student/Buddy3D";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -36,6 +37,7 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
   const [checking, setChecking] = useState(false);
   const [scores, setScores] = useState<Array<{ text: string; score: number; missed: string[] }>>([]);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [startTime] = useState(() => Date.now());
 
   const recognizerRef = useRef<SpeechRecognizerHandle | null>(null);
@@ -135,6 +137,7 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
     }
 
     setSaving(true);
+    setSaveError("");
     const allScores = scores.length > 0 ? scores : [{ text: item.promptText, score: 85, missed: [] }];
     const avgScore = Math.round(
       allScores.reduce((sum, s) => sum + s.score, 0) / allScores.length
@@ -147,25 +150,24 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
         ? `Clear speaking! You repeated all ${content.items.length} words & sentences with ${avgScore}% pronunciation accuracy.`
         : `Good effort! Practice repeating the highlighted words slowly with WordZen (${avgScore}% accuracy).`;
 
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score: avgScore,
-        durationSeconds: Math.round((Date.now() - startTime) / 1000),
-        transcript: allScores.map((s) => s.text).join(" | "),
-        aiFeedback: feedback,
-        missedWords,
-        details: { items: allScores },
-      }),
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score: avgScore,
+      durationSeconds: Math.round((Date.now() - startTime) / 1000),
+      transcript: allScores.map((s) => s.text).join(" | "),
+      aiFeedback: feedback,
+      missedWords,
+      details: { items: allScores },
     });
-    const saved = await res.json();
     setSaving(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     onComplete({
       score: avgScore,
-      starsEarned: saved.starsEarned ?? 2,
-      xpEarned: saved.xpEarned ?? 30,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback,
     });
   }
@@ -323,6 +325,11 @@ export function RepeatSpeakPlayer({ lessonId, classLevel, content, onComplete }:
                   </button>
                 ))}
               </div>
+              {saveError && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {saveError}
+                </p>
+              )}
               <div className="flex justify-end">
                 <button
                   type="button"

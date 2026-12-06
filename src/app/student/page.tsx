@@ -5,9 +5,11 @@ import { PortalNav } from "@/components/PortalNav";
 import { StudentDashboardClient } from "@/components/student/StudentDashboardClient";
 import { TOPIC_LIST, TopicType } from "@/lib/constants";
 
+export const dynamic = "force-dynamic";
+
 export default async function StudentPortalPage() {
   const user = await requireRole(["STUDENT"]);
-  if (!user.studentProfile) {
+  if (!user.studentProfile || user.studentProfile.graduatedAt) {
     redirect("/login");
   }
 
@@ -23,8 +25,8 @@ export default async function StudentPortalPage() {
     allBadges,
     earnedBadges,
     announcements,
-    directParentMessages,
     classmates,
+    yearArchives,
   ] = await Promise.all([
     prisma.lesson.findMany({
       where: { classLevel: profile.classLevel, isPublished: true },
@@ -44,7 +46,7 @@ export default async function StudentPortalPage() {
     }),
     prisma.curriculumUnit.findMany({
       where: {
-        academicYearId: profile.academicYearId,
+        academicYear: { isActive: true },
         classLevel: profile.classLevel,
       },
       select: {
@@ -58,7 +60,7 @@ export default async function StudentPortalPage() {
       orderBy: { weekNumber: "asc" },
     }),
     prisma.lessonAttempt.findMany({
-      where: { studentProfileId: profile.id },
+      where: { studentProfileId: profile.id, archivedAt: null },
       select: {
         id: true,
         lessonId: true,
@@ -72,6 +74,7 @@ export default async function StudentPortalPage() {
     }),
     prisma.assignment.findMany({
       where: {
+        archivedAt: null,
         classLevel: profile.classLevel,
         section: { in: [profile.section, "ALL"] },
       },
@@ -85,7 +88,7 @@ export default async function StudentPortalPage() {
       orderBy: { dueDate: "asc" },
     }),
     prisma.trickyWord.findMany({
-      where: { studentProfileId: profile.id },
+      where: { studentProfileId: profile.id, archivedAt: null },
       select: {
         id: true,
         word: true,
@@ -96,7 +99,7 @@ export default async function StudentPortalPage() {
       orderBy: { updatedAt: "desc" },
     }),
     prisma.storySubmission.findMany({
-      where: { studentProfileId: profile.id },
+      where: { studentProfileId: profile.id, archivedAt: null },
       select: {
         id: true,
         title: true,
@@ -109,11 +112,12 @@ export default async function StudentPortalPage() {
     }),
     prisma.badge.findMany(),
     prisma.studentBadge.findMany({
-      where: { studentProfileId: profile.id },
+      where: { studentProfileId: profile.id, archivedAt: null },
       select: { badgeId: true },
     }),
     prisma.announcement.findMany({
       where: {
+        archivedAt: null,
         OR: [
           { targetScope: "ALL" },
           {
@@ -137,29 +141,21 @@ export default async function StudentPortalPage() {
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
-    prisma.parentMessage.findMany({
-      where: { studentProfileId: profile.id },
-      select: {
-        id: true,
-        subject: true,
-        message: true,
-        createdAt: true,
-        teacher: { select: { name: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    }),
     prisma.studentProfile.findMany({
-      where: { classLevel: profile.classLevel },
+      where: { classLevel: profile.classLevel, graduatedAt: null, user: { deletedAt: null } },
       select: {
         id: true,
         section: true,
         xp: true,
         stars: true,
         user: { select: { name: true, avatarEmoji: true } },
-        attempts: { select: { score: true, topicType: true } },
+        attempts: { where: { archivedAt: null }, select: { score: true, topicType: true } },
       },
       orderBy: { xp: "desc" },
+    }),
+    prisma.studentYearArchive.findMany({
+      where: { studentProfileId: profile.id },
+      orderBy: { promotedAt: "desc" },
     }),
   ]);
 
@@ -182,15 +178,6 @@ export default async function StudentPortalPage() {
 
   // Build unified Teacher Messages & Feedback items for this student
   const teacherMessages = [
-    ...directParentMessages.map((pm) => ({
-      id: `pm-${pm.id}`,
-      kind: "MESSAGE" as const,
-      senderName: pm.teacher.name,
-      title: pm.subject,
-      body: pm.message,
-      meta: `Teacher Note · Class ${profile.classLevel}-${profile.section}`,
-      createdAt: pm.createdAt.toISOString(),
-    })),
     ...attempts
       .filter((a) => Boolean(a.teacherNote))
       .map((a) => ({
@@ -378,6 +365,22 @@ export default async function StudentPortalPage() {
         }))}
         teacherMessages={teacherMessages}
         classPerformance={classPerformance}
+        yearArchives={yearArchives.map((ya) => ({
+          id: ya.id,
+          academicYearName: ya.academicYearName,
+          classLevel: ya.classLevel,
+          section: ya.section,
+          classCode: ya.classCode,
+          xp: ya.xp,
+          stars: ya.stars,
+          lessonsCompleted: ya.lessonsCompleted,
+          attemptsCount: ya.attemptsCount,
+          avgScore: ya.avgScore,
+          storiesCount: ya.storiesCount,
+          badgesCount: ya.badgesCount,
+          promotedToClass: ya.promotedToClass,
+          promotedAt: ya.promotedAt.toISOString(),
+        }))}
       />
     </div>
   );

@@ -8,6 +8,8 @@ import { LessonPlayerShell } from "@/components/players/LessonPlayerShell";
 import { TopicType } from "@/lib/constants";
 import { getStudentProgression } from "@/lib/progression";
 
+export const dynamic = "force-dynamic";
+
 export default async function StudentLessonPage({
   params,
 }: {

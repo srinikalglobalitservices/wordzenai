@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { evaluateStoryWithAI } from "@/lib/ai/tutor";
@@ -8,7 +9,7 @@ import { computeFairAttemptReward, getStudentProgression } from "@/lib/progressi
 export async function POST(req: Request) {
   try {
     const user = await getSessionUser();
-    if (!user || !user.studentProfile) {
+    if (!user || !user.studentProfile || user.studentProfile.graduatedAt) {
       return NextResponse.json({ error: "Student sign-in required." }, { status: 401 });
     }
 
@@ -97,18 +98,25 @@ export async function POST(req: Request) {
     if (storyBadge) {
       await prisma.studentBadge.upsert({
         where: {
-          studentProfileId_badgeId: {
+          studentProfileId_classLevel_badgeId: {
             studentProfileId: user.studentProfile.id,
+            classLevel: lesson.classLevel,
             badgeId: storyBadge.id,
           },
         },
-        update: {},
+        update: { archivedAt: null },
         create: {
           studentProfileId: user.studentProfile.id,
+          classLevel: lesson.classLevel,
           badgeId: storyBadge.id,
         },
       });
     }
+
+    revalidatePath("/student");
+    revalidatePath(`/student/lesson/${lesson.id}`);
+    revalidatePath("/teacher");
+    revalidatePath("/admin");
 
     return NextResponse.json({
       evaluation: {

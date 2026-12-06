@@ -11,12 +11,10 @@ import {
   ClipboardList,
   Megaphone,
   Menu,
-  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
   Search,
-  Send,
   Trash2,
   Trophy,
   Users,
@@ -40,8 +38,6 @@ interface RosterStudent {
   streakDays: number;
   attemptsCount: number;
   avgScore: number | null;
-  parentName: string | null;
-  parentEmail: string | null;
   topicScores: Record<string, number[]>;
 }
 
@@ -82,17 +78,6 @@ interface AnnouncementItem {
   createdAt: string;
 }
 
-interface ParentMessageItem {
-  id: string;
-  studentName: string;
-  classLevel: number;
-  studentSection: string;
-  parentName: string;
-  subject: string;
-  message: string;
-  createdAt: string;
-}
-
 interface Props {
   roster: RosterStudent[];
   reviews: ReviewItem[];
@@ -107,7 +92,6 @@ interface Props {
     note: string | null;
   }>;
   announcements: AnnouncementItem[];
-  parentMessages: ParentMessageItem[];
 }
 
 type SidebarSection =
@@ -117,7 +101,6 @@ type SidebarSection =
   | "REVIEWS"
   | "ASSIGN"
   | "CREATE"
-  | "PARENTS"
   | "ANNOUNCEMENTS";
 
 function getInitials(name: string): string {
@@ -135,7 +118,6 @@ export function TeacherDashboardClient({
   lessons,
   assignments,
   announcements,
-  parentMessages,
 }: Props) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -172,17 +154,6 @@ export function TeacherDashboardClient({
   const [creating, setCreating] = useState(false);
   const [createMsg, setCreateMsg] = useState("");
 
-  // Message Parents state
-  const firstWithParent = roster.find((s) => s.parentName) || roster[0];
-  const [msgScope, setMsgScope] = useState<"STUDENT" | "CLASS">("STUDENT");
-  const [msgClass, setMsgClass] = useState<number>(1);
-  const [msgSection, setMsgSection] = useState<"ALL" | "A" | "B">("ALL");
-  const [msgStudentId, setMsgStudentId] = useState(firstWithParent?.profileId || "");
-  const [msgSubject, setMsgSubject] = useState("");
-  const [msgBody, setMsgBody] = useState("");
-  const [sendingParentMsg, setSendingParentMsg] = useState(false);
-  const [parentMsgNotice, setParentMsgNotice] = useState("");
-
   // Announcements state
   const [annScope, setAnnScope] = useState<"ALL" | "CLASS" | "STUDENT">("ALL");
   const [annClass, setAnnClass] = useState(1);
@@ -203,20 +174,16 @@ export function TeacherDashboardClient({
       if (firstLesson) setAssignLessonId(firstLesson.id);
       setNewClass(cls);
       setAnnClass(cls);
-      setMsgClass(cls);
     }
     setAssignSection(sec);
     setAnnSection(sec);
-    setMsgSection(sec);
 
     const matchingStudents = roster.filter(
       (s) => (cls === 0 || s.classLevel === cls) && (sec === "ALL" || s.section === sec)
     );
     if (matchingStudents.length > 0) {
-      setMsgStudentId(matchingStudents[0].profileId);
       setAnnStudentId(matchingStudents[0].profileId);
     } else {
-      setMsgStudentId("");
       setAnnStudentId("");
     }
   }
@@ -254,11 +221,6 @@ export function TeacherDashboardClient({
     (a) =>
       (selectedClass === 0 || a.classLevel === selectedClass) &&
       (selectedSection === "ALL" || a.section === selectedSection || a.section === "ALL")
-  );
-  const visibleParentMessages = parentMessages.filter(
-    (pm) =>
-      (selectedClass === 0 || pm.classLevel === selectedClass) &&
-      (selectedSection === "ALL" || pm.studentSection === selectedSection)
   );
   const visibleAnnouncements =
     selectedClass === 0 && selectedSection === "ALL"
@@ -507,45 +469,6 @@ export function TeacherDashboardClient({
     }
   }
 
-  async function handleSendParentMessage(e: React.FormEvent) {
-    e.preventDefault();
-    setSendingParentMsg(true);
-    setParentMsgNotice("");
-    const res = await fetch("/api/teacher/parent-messages", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        targetScope: msgScope,
-        studentProfileId: msgStudentId,
-        classLevel: msgClass,
-        section: msgSection,
-        subject: msgSubject,
-        message: msgBody,
-      }),
-    });
-    const data = await res.json();
-    setSendingParentMsg(false);
-    if (res.ok) {
-      setParentMsgNotice(
-        msgScope === "CLASS"
-          ? `Delivered to ${data.count} parent(s) in Class ${msgClass}${
-              msgSection === "ALL" ? " (Sections A & B)" : `-${msgSection}`
-            }.`
-          : "Message delivered to Parent Portal."
-      );
-      setMsgSubject("");
-      setMsgBody("");
-      router.refresh();
-    } else {
-      setParentMsgNotice(data.error || "Unable to send message.");
-    }
-  }
-
-  async function handleDeleteParentMessage(id: string) {
-    await fetch(`/api/teacher/parent-messages?id=${id}`, { method: "DELETE" });
-    router.refresh();
-  }
-
   async function handlePostAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     setPostingAnn(true);
@@ -613,14 +536,12 @@ export function TeacherDashboardClient({
     {
       group: "Communication",
       items: [
-        { key: "PARENTS", label: "Message Parents", icon: MessageSquare, badge: visibleParentMessages.length },
         { key: "ANNOUNCEMENTS", label: "Announcements", icon: Megaphone, badge: visibleAnnouncements.length },
       ],
     },
   ];
 
   const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
-  const selectedStudentForParent = roster.find((r) => r.profileId === msgStudentId);
 
   function renderSidebarBody(isExpanded: boolean) {
     return (
@@ -877,13 +798,6 @@ export function TeacherDashboardClient({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setSection("PARENTS")}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 transition"
-            >
-              <MessageSquare className="h-3.5 w-3.5" /> Message Parent
-            </button>
-            <button
-              type="button"
               onClick={() => setSection("ANNOUNCEMENTS")}
               className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-950 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 transition"
             >
@@ -1014,13 +928,14 @@ export function TeacherDashboardClient({
                       <button
                         type="button"
                         onClick={() => {
-                          setMsgStudentId(s.profileId);
-                          setMsgSubject(`Extra English Practice Tip for ${s.name.split(" ")[0]}`);
-                          setSection("PARENTS");
+                          setAnnScope("STUDENT");
+                          setAnnStudentId(s.profileId);
+                          setAnnTitle(`Extra English Practice Tip for ${s.name.split(" ")[0]}`);
+                          setSection("ANNOUNCEMENTS");
                         }}
                         className="rounded-lg bg-zinc-950 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
                       >
-                        Notify Parent
+                        Send Tip
                       </button>
                     </div>
                   ))}
@@ -1172,7 +1087,6 @@ export function TeacherDashboardClient({
                   <tr className="border-b border-zinc-200 uppercase text-zinc-500">
                     <th className="py-3 pr-3">Student &amp; PIN</th>
                     <th className="py-3 pr-3">Class</th>
-                    <th className="py-3 pr-3">Parent Linked</th>
                     <th className="py-3 pr-3">XP / Streak</th>
                     <th className="py-3 pr-3">Avg Score</th>
                     <th className="py-3">Actions</th>
@@ -1188,13 +1102,6 @@ export function TeacherDashboardClient({
                         </span>
                       </td>
                       <td className="py-3.5 pr-3 font-medium text-zinc-800">Class {s.classLevel}-{s.section}</td>
-                      <td className="py-3.5 pr-3 text-zinc-600">
-                        {s.parentName ? (
-                          <span className="font-medium text-zinc-900">{s.parentName}</span>
-                        ) : (
-                          <span className="text-zinc-400">Not linked</span>
-                        )}
-                      </td>
                       <td className="py-3.5 pr-3 text-zinc-700">
                         {s.xp} XP · {s.streakDays}d
                       </td>
@@ -1220,18 +1127,6 @@ export function TeacherDashboardClient({
                           >
                             Announce
                           </button>
-                          {s.parentName && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setMsgStudentId(s.profileId);
-                                setSection("PARENTS");
-                              }}
-                              className="rounded-md bg-zinc-950 px-2.5 py-1 font-semibold text-white hover:bg-zinc-800"
-                            >
-                              Message Parent
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -1555,205 +1450,7 @@ export function TeacherDashboardClient({
           </form>
         )}
 
-        {/* 7. MESSAGE PARENTS */}
-        {section === "PARENTS" && (
-          <div className="grid gap-6 xl:grid-cols-12">
-            <form
-              onSubmit={handleSendParentMessage}
-              className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-4 xl:col-span-5"
-            >
-              <h2 className="text-base font-bold text-zinc-950">
-                Send Message to Parents
-              </h2>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700">Send To</label>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setMsgScope("STUDENT")}
-                    className={`rounded-lg py-2 text-xs font-semibold transition ${
-                      msgScope === "STUDENT"
-                        ? "bg-zinc-950 text-white"
-                        : "border border-zinc-200 bg-zinc-50 text-zinc-700"
-                    }`}
-                  >
-                    One Student&apos;s Parent
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMsgScope("CLASS")}
-                    className={`rounded-lg py-2 text-xs font-semibold transition ${
-                      msgScope === "CLASS"
-                        ? "bg-zinc-950 text-white"
-                        : "border border-zinc-200 bg-zinc-50 text-zinc-700"
-                    }`}
-                  >
-                    All Parents in Class
-                  </button>
-                </div>
-              </div>
-
-              {msgScope === "CLASS" ? (
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700">Target Class</label>
-                    <select
-                      value={msgClass}
-                      onChange={(e) => setMsgClass(Number(e.target.value))}
-                      className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium"
-                    >
-                      {[1, 2, 3, 4, 5].map((c) => (
-                        <option key={c} value={c}>
-                          Class {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-zinc-700">Section</label>
-                    <select
-                      value={msgSection}
-                      onChange={(e) => setMsgSection(e.target.value as "ALL" | "A" | "B")}
-                      className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium"
-                    >
-                      <option value="ALL">All (Sec A &amp; B)</option>
-                      <option value="A">Section A</option>
-                      <option value="B">Section B</option>
-                    </select>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700">
-                    Select Student{" "}
-                    {selectedClass > 0 && (
-                      <span className="font-normal text-zinc-500">
-                        (Filtered to Class {selectedClass}
-                        {selectedSection === "ALL" ? "" : `-${selectedSection}`})
-                      </span>
-                    )}
-                  </label>
-                  <select
-                    value={msgStudentId}
-                    onChange={(e) => setMsgStudentId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium"
-                  >
-                    {scopedStudents.map((s) => (
-                      <option key={s.profileId} value={s.profileId}>
-                        {s.name} (Class {s.classLevel}-{s.section}){" "}
-                        {s.parentName ? `— Parent: ${s.parentName}` : "(No parent linked)"}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {msgScope === "STUDENT" && selectedStudentForParent && !selectedStudentForParent.parentName && (
-                <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700">
-                  Note: This student has no linked parent yet.
-                </p>
-              )}
-
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMsgSubject("Great Speaking & Spelling Progress");
-                    setMsgBody(
-                      `Hello! ${selectedStudentForParent?.name.split(" ")[0] || "Your child"} had a strong English practice week in Class ${selectedStudentForParent?.classLevel || 1}. Keep up the daily 10-minute streak.`
-                    );
-                  }}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 hover:bg-zinc-100"
-                >
-                  Praise Template
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMsgSubject("Weekend Spelling & Pronunciation Reminder");
-                    setMsgBody(
-                      `Hello! Please encourage ${selectedStudentForParent?.name.split(" ")[0] || "your child"} to practice their Tricky Words and Listen & Repeat task this weekend.`
-                    );
-                  }}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 hover:bg-zinc-100"
-                >
-                  Practice Tip Template
-                </button>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700">Subject</label>
-                <input
-                  type="text"
-                  required
-                  value={msgSubject}
-                  onChange={(e) => setMsgSubject(e.target.value)}
-                  placeholder="e.g., Weekly Spoken English Update"
-                  className="mt-1 w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700">Message</label>
-                <textarea
-                  rows={4}
-                  required
-                  value={msgBody}
-                  onChange={(e) => setMsgBody(e.target.value)}
-                  placeholder="Write your feedback or update for the parent..."
-                  className="mt-1 w-full rounded-lg border border-zinc-200 p-3 text-sm"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={sendingParentMsg}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-950 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" />
-                {sendingParentMsg ? "Sending..." : "Send to Parent Portal"}
-              </button>
-              {parentMsgNotice && (
-                <p className="text-xs font-semibold text-zinc-900">{parentMsgNotice}</p>
-              )}
-            </form>
-
-            <div className="rounded-2xl border border-zinc-200 bg-white p-6 space-y-3 xl:col-span-7">
-              <h2 className="text-base font-bold text-zinc-950">
-                Sent Parent Messages ({visibleParentMessages.length})
-              </h2>
-              {visibleParentMessages.length === 0 ? (
-                <p className="text-xs text-zinc-500">No messages sent for this view yet.</p>
-              ) : (
-                visibleParentMessages.map((pm) => (
-                  <div key={pm.id} className="flex items-start justify-between gap-3 rounded-xl border border-zinc-200 p-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-3 text-xs">
-                        <span className="font-bold text-zinc-900">
-                          To: {pm.parentName} (Re: {pm.studentName} · Class {pm.classLevel}-{pm.studentSection})
-                        </span>
-                        <span className="text-zinc-500">
-                          {formatDisplayDate(pm.createdAt)}
-                        </span>
-                      </div>
-                      <p className="text-sm font-bold text-zinc-950">{pm.subject}</p>
-                      <p className="text-xs text-zinc-600">{pm.message}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteParentMessage(pm.id)}
-                      className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
-                      title="Delete message"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 8. ANNOUNCEMENTS */}
+        {/* 7. ANNOUNCEMENTS */}
         {section === "ANNOUNCEMENTS" && (
           <div className="grid gap-6 xl:grid-cols-12">
             <form

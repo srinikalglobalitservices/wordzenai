@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Award, Crown, Star, Trophy } from "lucide-react";
 import { TOPICS, TopicType } from "@/lib/constants";
 import { getMonthInfoForWeek } from "@/lib/levels";
@@ -50,6 +51,7 @@ interface LessonPlayerShellProps {
 }
 
 export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellProps) {
+  const router = useRouter();
   const [completed, setCompleted] = useState<{
     score: number;
     starsEarned: number;
@@ -67,6 +69,12 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
     };
   }, []);
 
+  function navigateToStudentPortal() {
+    stopSpeaking();
+    router.push("/student");
+    router.refresh();
+  }
+
   function handleTaskComplete(result: {
     score: number;
     starsEarned: number;
@@ -75,6 +83,7 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
   }) {
     stopSpeaking();
     setCompleted(result);
+    router.refresh();
   }
 
   return (
@@ -110,13 +119,13 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
       )}
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/student"
-          onClick={() => stopSpeaking()}
+        <button
+          type="button"
+          onClick={navigateToStudentPortal}
           className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Level Path
-        </Link>
+        </button>
         <div className="flex items-center gap-2">
           <span
             className={`rounded-full border px-3 py-1 text-xs font-extrabold ${topic.bgSoftClass} ${topic.colorClass} ${topic.borderClass}`}
@@ -199,18 +208,20 @@ export function LessonPlayerShell({ lesson, levelContext }: LessonPlayerShellPro
                 {levelContext.nextTaskTitle} <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
-              <Link
-                href="/student"
+              <button
+                type="button"
+                onClick={navigateToStudentPortal}
                 className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-extrabold text-white shadow-md hover:bg-indigo-700"
               >
                 <Award className="h-4 w-4" /> Back to My Level Map
-              </Link>
+              </button>
             )}
             <button
               type="button"
               onClick={() => {
                 stopSpeaking();
                 setCompleted(null);
+                router.refresh();
               }}
               className="rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-extrabold text-slate-700 hover:bg-slate-50"
             >

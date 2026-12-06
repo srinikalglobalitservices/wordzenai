@@ -83,26 +83,15 @@ export async function getSessionUser() {
       role: true,
       avatarEmoji: true,
       isActive: true,
+      deletedAt: true,
       studentProfile: {
         include: { academicYear: { select: { name: true } } },
       },
       teacherClasses: true,
-      parentLinks: {
-        select: {
-          student: {
-            select: {
-              id: true,
-              classLevel: true,
-              user: { select: { name: true, avatarEmoji: true } },
-              academicYear: { select: { name: true } },
-            },
-          },
-        },
-      },
     },
   });
 
-  if (!user || !user.isActive) return null;
+  if (!user || !user.isActive || user.deletedAt || user.studentProfile?.graduatedAt) return null;
   return user;
 }
 

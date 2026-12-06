@@ -20,11 +20,16 @@ export async function POST(req: Request) {
       where: {
         classCode,
         pinCode,
+        graduatedAt: null,
+        user: {
+          isActive: true,
+          deletedAt: null,
+        },
       },
       include: { user: true },
     });
 
-    if (!profile || !profile.user.isActive) {
+    if (!profile || !profile.user.isActive || profile.user.deletedAt) {
       return NextResponse.json(
         { error: "No student matched that Class Code and PIN." },
         { status: 401 }

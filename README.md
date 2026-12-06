@@ -1,6 +1,6 @@
 # WordZenAI — AI English Learning Platform (Classes 1–5)
 
-**WordZenAI** is a full-stack Next.js English learning platform designed for **Class 1 to Class 5** students (ages 6–11). It features a **1-Year (12-Month / 52-Week)** structured mastery path with **792 non-repetitive lessons**, 9 interactive English skill players, an auto-speaking 3D learning companion (**Zeni**), voice recognition & reading/story AI evaluation, **Section A & Section B** classroom scoping, and dedicated portals for **Students, Parents, Teachers, and Admins**.
+**WordZenAI** is a full-stack Next.js English learning platform designed for **Class 1 to Class 5** students (ages 6–11). It features a **1-Year (12-Month / 52-Week)** structured mastery path with **792 non-repetitive lessons**, 9 interactive English skill players, an auto-speaking 3D learning companion (**Zeni**), voice recognition & reading/story AI evaluation, **Section A & Section B** classroom scoping, and dedicated portals for **Students, Teachers, and Admins**.
 
 ---
 
@@ -28,7 +28,7 @@
 - **Sequential Mastery & Fair Replay Scoring:** Tasks inside each week/level unlock strictly in order (`Task 1 -> Task 2 -> Task 3...`), and subsequent weekly levels unlock only once every task in the current level is completed. Replaying completed tasks keeps best accuracy cleanly without double-counting Gold Stars or Total Points.
 - **Interactive 3D Partner (Zeni AI) & Voice Engine:** Interactive 3D mascot ([`Buddy3D.tsx`](./src/components/student/Buddy3D.tsx)) powered by browser `SpeechSynthesis` and `SpeechRecognition` ([`browserSpeech.ts`](./src/lib/speech/browserSpeech.ts)), featuring a monotonic `speechGeneration` + timer cancellation guard so old question audio never bleeds into the next question.
 - **Built-In AI Evaluation + Optional LLM Support:** Pronunciation/WPM alignment, guided dialogue practice, and story scoring run cleanly offline using [`src/lib/ai/tutor.ts`](./src/lib/ai/tutor.ts) and optionally upgrade when `GEMINI_API_KEY` or `OPENAI_API_KEY` is provided.
-- **Multi-Section Classrooms (`Section A` & `Section B`):** Every class tier supports sections `A` and `B` across Student Leaderboards, Teacher filtering, homework assignments, announcements, and parent messaging.
+- **Multi-Section Classrooms (`Section A` & `Section B`):** Every class tier supports sections `A` and `B` across Student Leaderboards, Teacher filtering, homework assignments, and student announcements.
 
 ---
 
@@ -64,21 +64,19 @@
 
 1. **Public Home (`/`) & Authentication (`/login`)**
    - Public overview of Classes 1–5, 52-week roadmap, syllabus matrix, live stats, and auto-speaking 3D Zeni showcase.
-   - Sign in with **Email + Password** (`/api/auth/login`), **Student Class Code + PIN** (`/api/auth/pin-login`), or one-click demo buttons.
+   - Sign in with **Email + Password** (`/api/auth/login`), **Student Class Code + PIN** (`/api/auth/pin-login`), or one-click demo buttons across Admin, Teacher, and Student portals.
 2. **Student Portal (`/student` & `/student/lesson/[id]`)**
    - Full-width responsive layout with a flush sticky sidebar (collapsible to a `64px` icon rail) and mobile drawer.
    - **Current Level Card** & **1-Year (12-Month / 52-Week) Level Path** with Month (`M1`–`M12`) filters and sequential task locking.
    - **Kid-Friendly Progress Labels:** `Days in a Row`, `Gold Stars`, and `Total Points`.
    - **Class & Section Leaderboard:** Class average, section average, rank, and cross-section (`A` & `B`) student standings.
-   - **Live Alerts, Announcements & Teacher Messages:** Read/unread notification tracking in `localStorage`, live top alert banner, notification dropdown, and Zeni text-to-speech playback.
+   - **Live Alerts, Announcements & Teacher Feedback:** Read/unread notification tracking in `localStorage`, live top alert banner, notification dropdown, and Zeni text-to-speech playback.
    - **Curriculum Library (`All 9 Topics`), `Tricky Words` Practice Bank, and `Storybook & Badges`.**
 3. **Teacher Studio (`/teacher`)**
    - High-contrast monochrome educator workspace strictly scoped by **Class (`All`, `C1`–`C5`)** and **Section (`All`, `Sec A`, `Sec B`)**.
-   - Views: **Class Performance** (class cards + 9-skill breakdown), **Top Performers** leaderboard, **Student Roster** (with Class Code, PIN, Parent details, Avg Score), **AI Review Queue** (lesson attempts & story feedback), **Homework & Tasks**, **Create Lesson**, **Message Parents**, and **Announcements** (`All Students`, `One Class + Section`, or `One Student`).
-4. **Parent Portal (`/parent`)**
-   - Linked-child switcher, daily learning goal minutes & mic controls (`/api/parent/goals`), 9-skill mastery breakdown, recent activity & AI feedback, tricky words, published stories, and teacher messages.
-5. **Admin Console (`/admin`)**
-   - Platform KPIs (`Students`, `Teachers`, `Parents`, `Lessons`, `Attempts`), user activation & student/parent/teacher account management (`/api/admin/users`), lesson browser & publish toggles (`/api/lessons`), and AI safety settings (`/api/admin/settings`).
+   - Views: **Class Performance** (class cards + 9-skill breakdown), **Top Performers** leaderboard, **Student Roster** (with Class Code, PIN, XP/Streak, Avg Score), **AI Review Queue** (lesson attempts & story feedback), **Homework & Tasks**, **Create Lesson**, and **Announcements** (`All Students`, `One Class + Section`, or `One Student`).
+4. **Admin Console (`/admin`)**
+   - Collapsible sidebar executive workspace (`Coverage Matrix`, `Curriculum CMS`, `Users & PINs`, `Bulk Excel Import`, and `AI Safety Guardrails`), platform KPIs (`Students`, `Teachers`, `Lessons`, `Attempts`), user creation & bulk Excel student provisioning with PDF credential downloads, lesson publish toggles (`/api/lessons`), and AI safety settings (`/api/admin/settings`).
 
 ---
 
@@ -89,6 +87,7 @@
 - **ORM & Database:** Prisma `^6.6.0` (SQLite for zero-config local dev / PostgreSQL for multi-user production)
 - **Authentication:** `jose` JWT HTTP-only cookie (`wordzen_session`, 7-day expiry) + `bcryptjs` password hashing
 - **Speech & Audio:** Browser Web Speech API (`window.speechSynthesis` & `SpeechRecognition` / `webkitSpeechRecognition`)
+- **Excel & PDF Export:** `xlsx` (`^0.18.5`) for Excel/CSV parsing & templates; `jspdf` (`^4.2.1`) + `jspdf-autotable` (`^5.0.9`) for downloadable credential PDFs
 
 ---
 
@@ -101,7 +100,7 @@ WordZenAI/
 │   ├── wordzenai-master-curriculum.json   # Complete Classes 1–5 master export (792 lessons)
 │   └── class-1.json ... class-5.json      # Per-class Month -> Week -> Task JSON files
 ├── prisma/
-│   ├── schema.prisma                      # 16-model Prisma schema (SQLite / PostgreSQL compatible)
+│   ├── schema.prisma                      # 14-model Prisma schema (SQLite / PostgreSQL compatible)
 │   ├── seed.ts                            # Seeds academic year, users, sections, 792 lessons, sample data
 │   ├── curriculum-data.ts                 # Class lesson assembly & curriculum helpers
 │   ├── curriculum-yearly.ts               # 52-week curriculum structure & expansion logic
@@ -121,9 +120,8 @@ WordZenAI/
 │   │   ├── student/page.tsx               # Student Portal server entry (/student)
 │   │   ├── student/lesson/[id]/page.tsx   # Interactive lesson wrapper with sequential unlock gate
 │   │   ├── teacher/page.tsx               # Teacher Studio server entry (/teacher)
-│   │   ├── parent/page.tsx                # Parent Portal server entry (/parent)
 │   │   ├── admin/page.tsx                 # Admin Console server entry (/admin)
-│   │   └── api/                           # Route handlers (auth, lessons, ai, teacher, parent, admin)
+│   │   └── api/                           # Route handlers (auth, lessons, ai, teacher, admin)
 │   ├── components/
 │   │   ├── PortalNav.tsx                  # Shared portal header with monogram avatar & navigation
 │   │   ├── WordZenLogo.tsx                # Brand logo component
@@ -131,7 +129,6 @@ WordZenAI/
 │   │   ├── student/                       # Buddy3D.tsx & StudentDashboardClient.tsx
 │   │   ├── players/                       # LessonPlayerShell.tsx + 9 activity players
 │   │   ├── teacher/TeacherDashboardClient.tsx
-│   │   ├── parent/ParentDashboardClient.tsx
 │   │   └── admin/AdminDashboardClient.tsx
 │   └── lib/
 │       ├── auth.ts                        # JWT cookie helpers, bcrypt verification, requireRole()
@@ -153,12 +150,12 @@ WordZenAI/
 
 ## Database Schema & Portability
 
-[`prisma/schema.prisma`](./prisma/schema.prisma) defines **16 models** supporting both **SQLite** and **PostgreSQL**:
+[`prisma/schema.prisma`](./prisma/schema.prisma) defines **14 models** supporting both **SQLite** and **PostgreSQL**:
 
-- **Accounts & Scopes:** `User`, `AcademicYear`, `StudentProfile` (`classLevel`, `section`, `classCode`, `pinCode`, `xp`, `stars`, `streakDays`, `dailyGoalMinutes`, `micEnabled`), `ParentChildLink`, `TeacherClassAssignment`
+- **Accounts & Scopes:** `User` (`STUDENT | TEACHER | ADMIN`), `AcademicYear`, `StudentProfile` (`classLevel`, `section`, `classCode`, `pinCode`, `xp`, `stars`, `streakDays`, `dailyGoalMinutes`, `micEnabled`), `TeacherClassAssignment`
 - **Curriculum & Delivery:** `CurriculumUnit` (`academicYearId`, `classLevel`, `weekNumber`, `quarter`, `title`, `theme`), `Lesson` (`unitId`, `classLevel`, `topicType`, `title`, `contentJson`, `xpReward`, `orderIndex`, `isPublished`, `isCustom`)
 - **Progress & Assessment:** `LessonAttempt`, `StorySubmission`, `TrickyWord`, `Badge`, `StudentBadge`
-- **Classroom & Platform:** `Assignment` (`classLevel`, `section`, `dueDate`), `Announcement` (`targetScope`, `targetClassLevel`, `targetSection`, `targetStudentProfileId`), `ParentMessage`, `PlatformSetting` (`ai_safety`)
+- **Classroom & Platform:** `Assignment` (`classLevel`, `section`, `dueDate`), `Announcement` (`targetScope`, `targetClassLevel`, `targetSection`, `targetStudentProfileId`), `PlatformSetting` (`ai_safety`, `curriculum_defaults`)
 
 ### Switching Between SQLite and PostgreSQL
 
@@ -269,11 +266,12 @@ Open **[http://localhost:3000](http://localhost:3000)** (or **[http://localhost:
 | `/api/ai/evaluate-story` | `POST` | Evaluates student story submission, saves `StorySubmission`, awards first-time stars/points |
 | `/api/teacher/assignments` | `POST`, `DELETE` | Assigns or removes Class/Section homework tasks |
 | `/api/teacher/announcements` | `POST`, `DELETE` | Posts or deletes announcements scoped to `ALL`, `CLASS` (+ `section`), or `STUDENT` |
-| `/api/teacher/parent-messages` | `POST`, `DELETE` | Sends or deletes teacher notes to linked parents/students |
 | `/api/teacher/reviews` | `POST` | Adds teacher review note to a student attempt or story |
-| `/api/parent/goals` | `PATCH` | Parent updates child's `dailyGoalMinutes` and `micEnabled` toggle |
-| `/api/admin/users` | `GET`, `POST`, `PATCH` | Admin creates accounts or toggles active status |
-| `/api/admin/settings` | `GET`, `POST` | Admin reads/updates `ai_safety` configuration |
+| `/api/admin/users` | `GET`, `POST`, `PATCH` | Admin creates `STUDENT`, `TEACHER`, or `ADMIN` accounts or toggles active status |
+| `/api/admin/students/import` | `POST` | Parses uploaded `.xlsx`/`.xls`/`.csv` roster, creates student accounts in a transaction, returns generated credentials |
+| `/api/admin/students/template` | `GET` | Downloads sample `.xlsx` template with `Student Name`, `Class`, `Section` columns |
+| `/api/admin/students/credentials-pdf` | `POST` | Generates downloadable PDF containing Student Name, Class, Section, Email, Password, and Class PIN |
+| `/api/admin/settings` | `POST` | Admin updates `ai_safety` configuration |
 
 ---
 
@@ -281,14 +279,12 @@ Open **[http://localhost:3000](http://localhost:3000)** (or **[http://localhost:
 
 All seeded accounts share the default demo password: **`demo123`**.
 
-### Staff & Parent Accounts
+### Staff Accounts
 
 | Role | Name | Email | Password |
 | --- | --- | --- | --- |
 | **Admin** | Dr. Priya Nair | `admin@wordzen.ai` | `demo123` |
 | **Teacher** | Ms. Anjali Verma | `teacher@wordzen.ai` | `demo123` |
-| **Parent** (Aarav C1-A & Meera C4-A) | Rajesh Sharma | `parent@wordzen.ai` | `demo123` |
-| **Parent** (Remaining Students) | Anita Patel | `anita@wordzen.ai` | `demo123` |
 
 ### Student Accounts (Classes 1–5 · Sections A & B)
 

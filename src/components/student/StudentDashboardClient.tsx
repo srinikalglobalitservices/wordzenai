@@ -103,7 +103,7 @@ interface UnitItem {
 
 interface TeacherMessageItem {
   id: string;
-  kind: "MESSAGE" | "REVIEW" | "STORY";
+  kind: "REVIEW" | "STORY";
   senderName: string;
   title: string;
   body: string;
@@ -197,6 +197,22 @@ interface Props {
   }>;
   teacherMessages?: TeacherMessageItem[];
   classPerformance?: ClassPerformanceData;
+  yearArchives?: Array<{
+    id: string;
+    academicYearName: string;
+    classLevel: number;
+    section: string;
+    classCode: string;
+    xp: number;
+    stars: number;
+    lessonsCompleted: number;
+    attemptsCount: number;
+    avgScore: number | null;
+    storiesCount: number;
+    badgesCount: number;
+    promotedToClass: number | null;
+    promotedAt: string;
+  }>;
 }
 
 // Winding Candy-Crush / Duolingo horizontal offsets (in px)
@@ -220,9 +236,17 @@ export function StudentDashboardClient({
   announcements = [],
   teacherMessages = [],
   classPerformance,
+  yearArchives = [],
 }: Props) {
   const [activeTab, setActiveTab] = useState<
-    "PATH" | "TOPICS" | "CLASS_PERF" | "MESSAGES" | "ANNOUNCEMENTS" | "TRICKY" | "STORYBOOK"
+    | "PATH"
+    | "TOPICS"
+    | "CLASS_PERF"
+    | "MESSAGES"
+    | "ANNOUNCEMENTS"
+    | "HISTORY"
+    | "TRICKY"
+    | "STORYBOOK"
   >("PATH");
   const [selectedTopic, setSelectedTopic] = useState<TopicType | "ALL">("ALL");
   const [selectedMonth, setSelectedMonth] = useState<number>(0); // 0 = All 12 Months (52 Weeks)
@@ -281,7 +305,7 @@ export function StudentDashboardClient({
       title: m.title,
       body: m.body,
       sender: m.senderName,
-      badge: m.meta || (m.kind === "MESSAGE" ? "TEACHER NOTE" : m.kind),
+      badge: m.meta || m.kind,
       createdAt: m.createdAt,
     }));
     return [...annItems, ...msgItems].sort(
@@ -632,6 +656,19 @@ export function StudentDashboardClient({
       unread: unreadAnnouncementCount,
       iconColor: "text-amber-600",
     },
+    ...(yearArchives.length > 0
+      ? [
+          {
+            key: "HISTORY" as const,
+            icon: Award,
+            label: "Past Class History",
+            pill: `${yearArchives.length}`,
+            pillStyle: "bg-amber-100 text-amber-800",
+            unread: 0,
+            iconColor: "text-amber-600",
+          },
+        ]
+      : []),
   ];
 
   const sidebarBody = (
@@ -1909,6 +1946,73 @@ export function StudentDashboardClient({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB: PAST CLASS HISTORY (Soft-Archived Promoted Terms) */}
+      {activeTab === "HISTORY" && (
+        <div className="space-y-5">
+          <div className="rounded-3xl border border-amber-200 bg-amber-50/70 p-5">
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              <Award className="mr-1.5 inline h-5 w-5 text-amber-600" />
+              Past Class History
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Your previous academic years remain saved here safely after promotion. New lessons and
+              rankings focus only on Class {student.classLevel}.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {yearArchives.map((ar) => (
+              <div
+                key={ar.id}
+                className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      {ar.academicYearName}
+                    </p>
+                    <h3 className="font-display text-lg font-extrabold text-slate-900">
+                      Class {ar.classLevel} · Section {ar.section} ({ar.classCode})
+                    </h3>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    {ar.promotedToClass ? `Promoted → Class ${ar.promotedToClass}` : "Graduated"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-2xl bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">Lessons Done</p>
+                    <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                      {ar.lessonsCompleted}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">Avg Score</p>
+                    <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                      {ar.avgScore !== null ? `${ar.avgScore}%` : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 p-2.5">
+                    <p className="text-[10px] font-bold uppercase text-slate-500">XP / Stars</p>
+                    <p className="mt-0.5 text-base font-extrabold text-slate-900">
+                      {ar.xp} / {ar.stars}★
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                  <span>
+                    Stories: {ar.storiesCount} · Badges: {ar.badgesCount}
+                  </span>
+                  <span>Archived {formatDisplayDate(ar.promotedAt)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

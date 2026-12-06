@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Sparkles, Volume2, XCircle } from "lucide-react";
 import { ComprehensionContent } from "@/lib/lesson-types";
 import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -22,6 +23,7 @@ export function ComprehensionPlayer({ lessonId, classLevel, content, onComplete 
   const [selected, setSelected] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [startTime] = useState(() => Date.now());
 
   const q = content.questions[index];
@@ -49,26 +51,26 @@ export function ComprehensionPlayer({ lessonId, classLevel, content, onComplete 
 
     stopSpeaking();
     setSaving(true);
+    setSaveError("");
     const score = Math.round((correctCount / content.questions.length) * 100);
     const feedback = `Sharp listener & reader! You answered ${correctCount} out of ${content.questions.length} comprehension questions accurately.`;
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score,
-        durationSeconds: Math.round((Date.now() - startTime) / 1000),
-        aiFeedback: feedback,
-        details: { correctCount, total: content.questions.length },
-      }),
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score,
+      durationSeconds: Math.round((Date.now() - startTime) / 1000),
+      aiFeedback: feedback,
+      details: { correctCount, total: content.questions.length },
     });
-    const data = await res.json();
     setSaving(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     stopSpeaking();
     onComplete({
       score,
-      starsEarned: data.starsEarned ?? 2,
-      xpEarned: data.xpEarned ?? 30,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback,
     });
   }
@@ -157,6 +159,12 @@ export function ComprehensionPlayer({ lessonId, classLevel, content, onComplete 
             </p>
             <p className="mt-1 text-xs">{q.explanation}</p>
           </div>
+        )}
+
+        {saveError && (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700">
+            {saveError}
+          </p>
         )}
 
         {selected && (

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { SpellingContent } from "@/lib/lesson-types";
 import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -49,6 +50,7 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
   const [checked, setChecked] = useState<{ correct: boolean; target: string } | null>(null);
   const [results, setResults] = useState<Array<{ word: string; correct: boolean; exampleSentence: string }>>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [startTime] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -117,6 +119,7 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
     }
 
     setSubmitting(true);
+    setSaveError("");
     const correctCount = results.filter((r) => r.correct).length;
     const score = Math.round((correctCount / content.words.length) * 100);
     const missedWords = results
@@ -128,26 +131,25 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
         ? `Great accuracy! You spelled ${correctCount} out of ${content.words.length} Class ${classLevel} words correctly.`
         : `Good practice! You got ${correctCount}/${content.words.length}. Missed words were added to your Tricky Words list to review.`;
 
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score,
-        durationSeconds: Math.round((Date.now() - startTime) / 1000),
-        aiFeedback: feedback,
-        missedWords,
-        masteredWords,
-        details: { results },
-      }),
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score,
+      durationSeconds: Math.round((Date.now() - startTime) / 1000),
+      aiFeedback: feedback,
+      missedWords,
+      masteredWords,
+      details: { results },
     });
-    const data = await res.json();
     setSubmitting(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     stopSpeaking();
     onComplete({
       score,
-      starsEarned: data.starsEarned ?? 2,
-      xpEarned: data.xpEarned ?? 30,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback,
     });
   }
@@ -313,6 +315,12 @@ export function SpellingPlayer({ lessonId, classLevel, content, onComplete }: Pr
               Phonics breakdown: <strong>{current.phoneticHint}</strong> · {current.difficultyNote}
             </p>
           </div>
+        )}
+
+        {saveError && (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700">
+            {saveError}
+          </p>
         )}
 
         <div className="flex justify-end">

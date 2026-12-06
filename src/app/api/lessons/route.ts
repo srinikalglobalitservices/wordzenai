@@ -15,7 +15,12 @@ export async function GET(req: Request) {
   const lessons = await prisma.lesson.findMany({
     where: {
       isPublished: user.role === "ADMIN" || user.role === "TEACHER" ? undefined : true,
-      classLevel: classLevel ? Number(classLevel) : undefined,
+      classLevel:
+        user.role === "STUDENT"
+          ? user.studentProfile?.classLevel ?? -1
+          : classLevel
+            ? Number(classLevel)
+            : undefined,
       topicType: topicType || undefined,
     },
     include: { unit: true },

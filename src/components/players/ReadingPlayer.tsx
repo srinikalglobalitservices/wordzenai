@@ -11,6 +11,7 @@ import {
   startSpeechRecognition,
   stopSpeaking,
 } from "@/lib/speech/browserSpeech";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -33,6 +34,7 @@ export function ReadingPlayer({ lessonId, classLevel, content, onComplete }: Pro
   const [evaluation, setEvaluation] = useState<ReadingEvaluation | null>(null);
   const [evaluating, setEvaluating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
   const recognizerRef = useRef<SpeechRecognizerHandle | null>(null);
   const recordStartRef = useRef<number>(0);
@@ -114,31 +116,31 @@ export function ReadingPlayer({ lessonId, classLevel, content, onComplete }: Pro
   async function handleSaveAttempt() {
     if (!evaluation) return;
     setSaving(true);
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score: evaluation.accuracyPercent,
-        durationSeconds: Math.max(10, Math.round((Date.now() - recordStartRef.current) / 1000)),
-        transcript,
-        aiFeedback: evaluation.feedback,
-        missedWords: evaluation.missedWords.map((w) => ({ word: w })),
-        details: {
-          accuracyPercent: evaluation.accuracyPercent,
-          estimatedWpm: evaluation.estimatedWpm,
-          missedWords: evaluation.missedWords,
-        },
-      }),
+    setSaveError("");
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score: evaluation.accuracyPercent,
+      durationSeconds: Math.max(10, Math.round((Date.now() - recordStartRef.current) / 1000)),
+      transcript,
+      aiFeedback: evaluation.feedback,
+      missedWords: evaluation.missedWords.map((w) => ({ word: w })),
+      details: {
+        accuracyPercent: evaluation.accuracyPercent,
+        estimatedWpm: evaluation.estimatedWpm,
+        missedWords: evaluation.missedWords,
+      },
     });
-    const saved = await res.json();
     setSaving(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     stopSpeaking();
     recognizerRef.current?.stop();
     onComplete({
       score: evaluation.accuracyPercent,
-      starsEarned: saved.starsEarned ?? evaluation.starsEarned,
-      xpEarned: saved.xpEarned ?? evaluation.xpEarned,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback: evaluation.feedback,
     });
   }
@@ -329,6 +331,12 @@ export function ReadingPlayer({ lessonId, classLevel, content, onComplete }: Pro
               ))}
             </div>
           </div>
+
+          {saveError && (
+            <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700">
+              {saveError}
+            </p>
+          )}
 
           <div className="flex justify-end">
             <button

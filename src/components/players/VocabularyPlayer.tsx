@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, Sparkles, Volume2 } from "lucide-react";
 import { VocabularyContent } from "@/lib/lesson-types";
 import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -24,6 +25,7 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
   const [selected, setSelected] = useState<string | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [startTime] = useState(() => Date.now());
 
   const currentCard = content.cards[quizIndex];
@@ -57,26 +59,26 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
     }
 
     setSaving(true);
+    setSaveError("");
     const score = Math.round((correctCount / content.cards.length) * 100);
     const feedback = `Word Explorer! You matched ${correctCount} out of ${content.cards.length} Class ${classLevel} vocabulary words.`;
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score,
-        durationSeconds: Math.round((Date.now() - startTime) / 1000),
-        aiFeedback: feedback,
-        details: { correctCount, total: content.cards.length },
-      }),
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score,
+      durationSeconds: Math.round((Date.now() - startTime) / 1000),
+      aiFeedback: feedback,
+      details: { correctCount, total: content.cards.length },
     });
-    const data = await res.json();
     setSaving(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     stopSpeaking();
     onComplete({
       score,
-      starsEarned: data.starsEarned ?? 2,
-      xpEarned: data.xpEarned ?? 25,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback,
     });
   }
@@ -189,6 +191,12 @@ export function VocabularyPlayer({ lessonId, classLevel, content, onComplete }: 
           </button>
         ))}
       </div>
+
+      {saveError && (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700">
+          {saveError}
+        </p>
+      )}
 
       {selected && (
         <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-4">

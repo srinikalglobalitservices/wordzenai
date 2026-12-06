@@ -36,7 +36,6 @@ async function main() {
   console.log("Seeding WordZenAI database...");
 
   // Clear in dependency order so re-seeding is clean and idempotent
-  await prisma.parentMessage.deleteMany();
   await prisma.announcement.deleteMany();
   await prisma.studentBadge.deleteMany();
   await prisma.badge.deleteMany();
@@ -46,7 +45,6 @@ async function main() {
   await prisma.assignment.deleteMany();
   await prisma.lesson.deleteMany();
   await prisma.curriculumUnit.deleteMany();
-  await prisma.parentChildLink.deleteMany();
   await prisma.teacherClassAssignment.deleteMany();
   await prisma.studentProfile.deleteMany();
   await prisma.academicYear.deleteMany();
@@ -65,7 +63,7 @@ async function main() {
     },
   });
 
-  // 2. Users across all 4 Roles + 5 Students (Class 1 to Class 5)
+  // 2. Users across all 3 Roles (Admin, Teacher & Students across Classes 1 to 5)
   const adminUser = await prisma.user.create({
     data: {
       name: "Dr. Priya Nair",
@@ -98,16 +96,6 @@ async function main() {
       });
     }
   }
-
-  const parentUser = await prisma.user.create({
-    data: {
-      name: "Rajesh Sharma",
-      email: "parent@wordzen.ai",
-      passwordHash,
-      role: "PARENT",
-      avatarEmoji: "👨‍👧‍👦",
-    },
-  });
 
   const studentDefs = [
     // Class 1 (Section A & B)
@@ -162,32 +150,7 @@ async function main() {
     createdStudents.push({ userId: user.id, profileId: profile.id, classLevel: s.classLevel, section: s.section, name: s.name });
   }
 
-  // Link Parent Rajesh Sharma to Aarav (Class 1) and Meera (Class 4), and Anita Patel to remaining students
-  const parent2User = await prisma.user.create({
-    data: {
-      name: "Anita Patel",
-      email: "anita@wordzen.ai",
-      passwordHash,
-      role: "PARENT",
-      avatarEmoji: "👩",
-    },
-  });
-
   const meeraStudent = createdStudents.find((s) => s.classLevel === 4 && s.name.startsWith("Meera"))!;
-  const otherStudents = createdStudents.filter(
-    (s) => s.profileId !== createdStudents[0].profileId && s.profileId !== meeraStudent.profileId
-  );
-
-  await prisma.parentChildLink.createMany({
-    data: [
-      { parentId: parentUser.id, studentProfileId: createdStudents[0].profileId },
-      { parentId: parentUser.id, studentProfileId: meeraStudent.profileId },
-      ...otherStudents.map((st) => ({
-        parentId: parent2User.id,
-        studentProfileId: st.profileId,
-      })),
-    ],
-  });
 
   // 3. Seed 52 Weekly Units & All Tasks directly from the portable Master Curriculum JSON
   const masterPath = path.join(process.cwd(), "curriculum", "wordzenai-master-curriculum.json");
@@ -508,7 +471,7 @@ async function main() {
     ],
   });
 
-  // Seed sample Teacher Announcements & Parent Messages
+  // Seed sample Teacher Announcements
   await prisma.announcement.createMany({
     data: [
       {
@@ -528,16 +491,6 @@ async function main() {
         targetStudentProfileId: createdStudents[0].profileId,
       },
     ],
-  });
-
-  await prisma.parentMessage.create({
-    data: {
-      teacherId: teacherUser.id,
-      parentId: parentUser.id,
-      studentProfileId: createdStudents[0].profileId,
-      subject: "Aarav's Week 1 Phonics Progress",
-      message: "Hello Rajesh! Aarav scored 80% on Week 1 Spellings and has a 5-day streak. Encouraging him to repeat the 4 morning words with WordZen will boost his confidence even further.",
-    },
   });
 
   // 6. Platform Settings (Admin AI Safety & Config)
@@ -564,7 +517,7 @@ async function main() {
     ],
   });
 
-  console.log(`Seeded ${allLessons.length} lessons across Classes 1–5 (52 weeks × 9 topics) and 4 role portals.`);
+  console.log(`Seeded ${allLessons.length} lessons across Classes 1–5 (52 weeks × 9 topics) and 3 role portals (Admin, Teacher, Student).`);
 }
 
 main()

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { computeFairAttemptReward, getStudentProgression } from "@/lib/progression";
@@ -14,7 +15,7 @@ const BADGE_BY_TOPIC: Record<string, string> = {
 export async function POST(req: Request) {
   try {
     const user = await getSessionUser();
-    if (!user || !user.studentProfile) {
+    if (!user || !user.studentProfile || user.studentProfile.graduatedAt) {
       return NextResponse.json({ error: "Student sign-in required." }, { status: 401 });
     }
 
@@ -103,14 +104,16 @@ export async function POST(req: Request) {
       if (!cleanWord || cleanWord.length < 2) continue;
       await prisma.trickyWord.upsert({
         where: {
-          studentProfileId_word: {
+          studentProfileId_classLevel_word: {
             studentProfileId: profile.id,
+            classLevel: lesson.classLevel,
             word: cleanWord,
           },
         },
         update: {
           mistakeCount: { increment: 1 },
           mastered: false,
+          archivedAt: null,
           exampleSentence: mw.exampleSentence || undefined,
         },
         create: {
@@ -129,7 +132,12 @@ export async function POST(req: Request) {
       const cleanWord = String(w || "").trim().toLowerCase();
       if (!cleanWord) continue;
       await prisma.trickyWord.updateMany({
-        where: { studentProfileId: profile.id, word: cleanWord },
+        where: {
+          studentProfileId: profile.id,
+          classLevel: lesson.classLevel,
+          word: cleanWord,
+          archivedAt: null,
+        },
         data: { mastered: true },
       });
     }
@@ -141,19 +149,26 @@ export async function POST(req: Request) {
       if (badge) {
         await prisma.studentBadge.upsert({
           where: {
-            studentProfileId_badgeId: {
+            studentProfileId_classLevel_badgeId: {
               studentProfileId: profile.id,
+              classLevel: lesson.classLevel,
               badgeId: badge.id,
             },
           },
-          update: {},
+          update: { archivedAt: null },
           create: {
             studentProfileId: profile.id,
+            classLevel: lesson.classLevel,
             badgeId: badge.id,
           },
         });
       }
     }
+
+    revalidatePath("/student");
+    revalidatePath(`/student/lesson/${lesson.id}`);
+    revalidatePath("/teacher");
+    revalidatePath("/admin");
 
     return NextResponse.json({
       attempt,

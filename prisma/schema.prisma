@@ -8,24 +8,22 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   name         String
-  email        String   @unique
+  email        String    @unique
   passwordHash String
-  role         String   // STUDENT | PARENT | TEACHER | ADMIN
-  avatarEmoji  String   @default("🦊")
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         String    // STUDENT | TEACHER | ADMIN
+  avatarEmoji  String    @default("🦊")
+  isActive     Boolean   @default(true)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   studentProfile StudentProfile?
-  parentLinks    ParentChildLink[]        @relation("ParentLinks")
   teacherClasses TeacherClassAssignment[] @relation("TeacherClasses")
   createdLessons Lesson[]                 @relation("CreatedLessons")
   assignments    Assignment[]             @relation("TeacherAssignments")
   announcements  Announcement[]           @relation("TeacherAnnouncements")
-  sentMessages   ParentMessage[]          @relation("TeacherSentMessages")
-  receivedMsgs   ParentMessage[]          @relation("ParentReceivedMessages")
 }
 
 model AcademicYear {
@@ -56,25 +54,35 @@ model StudentProfile {
   dailyGoalMinutes Int       @default(15)
   micEnabled       Boolean   @default(true)
   lastPracticeDate DateTime?
+  graduatedAt      DateTime?
   createdAt        DateTime  @default(now())
 
-  parentLinks  ParentChildLink[] @relation("ChildLinks")
-  attempts     LessonAttempt[]
-  stories      StorySubmission[]
-  trickyWords  TrickyWord[]
-  badges       StudentBadge[]
+  attempts      LessonAttempt[]
+  stories       StorySubmission[]
+  trickyWords   TrickyWord[]
+  badges        StudentBadge[]
   announcements Announcement[]
-  parentMessages ParentMessage[]
+  yearArchives  StudentYearArchive[]
 }
 
-model ParentChildLink {
+model StudentYearArchive {
   id               String         @id @default(cuid())
-  parentId         String
-  parent           User           @relation("ParentLinks", fields: [parentId], references: [id], onDelete: Cascade)
   studentProfileId String
-  student          StudentProfile @relation("ChildLinks", fields: [studentProfileId], references: [id], onDelete: Cascade)
-
-  @@unique([parentId, studentProfileId])
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  academicYearName String
+  classLevel       Int
+  section          String
+  classCode        String
+  xp               Int
+  stars            Int
+  streakDays       Int
+  lessonsCompleted Int
+  attemptsCount    Int
+  avgScore         Int?
+  storiesCount     Int
+  badgesCount      Int
+  promotedToClass  Int?           // 2 to 5, or null if graduated after Class 5
+  promotedAt       DateTime       @default(now())
 }
 
 model TeacherClassAssignment {
@@ -120,7 +128,7 @@ model Lesson {
   isCustom         Boolean        @default(false)
   isPublished      Boolean        @default(true)
   createdById      String?
-  createdBy        User?          @relation("CreatedLessons", fields: [createdById], references: [id])
+  createdBy        User?          @relation("CreatedLessons", fields: [createdById], references: [id], onDelete: SetNull)
   contentJson      String         // JSON payload specific to topicType
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -145,9 +153,10 @@ model LessonAttempt {
   transcript       String?
   responseJson     String         // Detailed evaluation payload
   aiFeedback       String
-  audioDataUrl     String?        // Optional recorded clip for parent/teacher review
+  audioDataUrl     String?        // Optional recorded clip for teacher review
   teacherNote      String?
   teacherReviewed  Boolean        @default(false)
+  archivedAt       DateTime?
   createdAt        DateTime       @default(now())
 }
 
@@ -166,6 +175,7 @@ model StorySubmission {
   powerWordsJson   String         // JSON array of suggested power words
   teacherNote      String?
   teacherScore     Int?
+  archivedAt       DateTime?
   createdAt        DateTime       @default(now())
 }
 
@@ -178,9 +188,10 @@ model TrickyWord {
   mistakeCount     Int            @default(1)
   mastered         Boolean        @default(false)
   exampleSentence  String?
+  archivedAt       DateTime?
   updatedAt        DateTime       @updatedAt
 
-  @@unique([studentProfileId, word])
+  @@unique([studentProfileId, classLevel, word])
 }
 
 model Badge {
@@ -200,22 +211,25 @@ model StudentBadge {
   student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
   badgeId          String
   badge            Badge          @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  classLevel       Int            @default(1)
+  archivedAt       DateTime?
   earnedAt         DateTime       @default(now())
 
-  @@unique([studentProfileId, badgeId])
+  @@unique([studentProfileId, classLevel, badgeId])
 }
 
 model Assignment {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   teacherId   String
-  teacher     User     @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
+  teacher     User      @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
   lessonId    String
-  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   classLevel  Int
-  section     String   @default("A")
+  section     String    @default("A")
   dueDate     DateTime
   note        String?
-  createdAt   DateTime @default(now())
+  archivedAt  DateTime?
+  createdAt   DateTime  @default(now())
 }
 
 model PlatformSetting {
@@ -236,19 +250,6 @@ model Announcement {
   targetSection          String?         // null = All sections of targetClassLevel, or "A" | "B"
   targetStudentProfileId String?
   targetStudent          StudentProfile? @relation(fields: [targetStudentProfileId], references: [id], onDelete: Cascade)
+  archivedAt             DateTime?
   createdAt              DateTime        @default(now())
-}
-
-model ParentMessage {
-  id               String         @id @default(cuid())
-  teacherId        String
-  teacher          User           @relation("TeacherSentMessages", fields: [teacherId], references: [id], onDelete: Cascade)
-  parentId         String
-  parent           User           @relation("ParentReceivedMessages", fields: [parentId], references: [id], onDelete: Cascade)
-  studentProfileId String
-  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
-  subject          String
-  message          String
-  isRead           Boolean        @default(false)
-  createdAt        DateTime       @default(now())
 }

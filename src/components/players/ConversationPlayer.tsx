@@ -10,6 +10,7 @@ import {
   stopSpeaking,
 } from "@/lib/speech/browserSpeech";
 import { Buddy3D, BuddyMood } from "@/components/student/Buddy3D";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -42,6 +43,7 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
   const [isComplete, setIsComplete] = useState(false);
   const [latestScore, setLatestScore] = useState(85);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [startTime] = useState(() => Date.now());
   const recognizerRef = useRef<SpeechRecognizerHandle | null>(null);
 
@@ -117,32 +119,32 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
 
   async function finishConversation() {
     setSaving(true);
+    setSaveError("");
     const studentLines = messages
       .filter((m) => m.speaker === "student")
       .map((m) => m.text)
       .join(" | ");
     const feedback = `Great Class ${classLevel} speaking session in "${content.scenarioTitle}"! You completed ${content.maxTurns} natural English turns.`;
 
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score: latestScore,
-        durationSeconds: Math.round((Date.now() - startTime) / 1000),
-        transcript: studentLines,
-        aiFeedback: feedback,
-        details: { turns: messages.length },
-      }),
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score: latestScore,
+      durationSeconds: Math.round((Date.now() - startTime) / 1000),
+      transcript: studentLines,
+      aiFeedback: feedback,
+      details: { turns: messages.length },
     });
-    const data = await res.json();
     setSaving(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     stopSpeaking();
     recognizerRef.current?.stop();
     onComplete({
       score: latestScore,
-      starsEarned: data.starsEarned ?? 3,
-      xpEarned: data.xpEarned ?? 40,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback,
     });
   }
@@ -317,6 +319,11 @@ export function ConversationPlayer({ lessonId, classLevel, content, onComplete }
                   Speaking Confidence Score: <strong>{latestScore}%</strong>
                 </p>
               </div>
+              {saveError && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {saveError}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={finishConversation}

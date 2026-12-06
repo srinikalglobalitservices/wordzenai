@@ -14,8 +14,9 @@ export interface StudentProgressionResult {
 export async function getStudentProgression(
   studentProfileId: string,
   classLevel: number,
-  academicYearId: string
+  _academicYearId?: string
 ): Promise<StudentProgressionResult> {
+  void _academicYearId;
   const [classLessons, classUnits, attempts] = await Promise.all([
     prisma.lesson.findMany({
       where: { classLevel, isPublished: true },
@@ -33,11 +34,11 @@ export async function getStudentProgression(
       orderBy: [{ unit: { weekNumber: "asc" } }, { orderIndex: "asc" }],
     }),
     prisma.curriculumUnit.findMany({
-      where: { academicYearId, classLevel },
+      where: { academicYear: { isActive: true }, classLevel },
       orderBy: { weekNumber: "asc" },
     }),
     prisma.lessonAttempt.findMany({
-      where: { studentProfileId },
+      where: { studentProfileId, archivedAt: null },
       select: { lessonId: true, score: true },
     }),
   ]);
@@ -99,7 +100,7 @@ export async function computeFairAttemptReward(
   rawXp: number
 ): Promise<{ starsToAdd: number; xpToAdd: number; isReplay: boolean; previousBestScore: number | null }> {
   const prevAttempts = await prisma.lessonAttempt.findMany({
-    where: { studentProfileId, lessonId },
+    where: { studentProfileId, lessonId, archivedAt: null },
     select: { score: true, starsEarned: true, xpEarned: true },
   });
 

@@ -9,7 +9,6 @@ import {
   PenTool,
   ShieldCheck,
   Star,
-  Users,
 } from "lucide-react";
 import { CLASS_LEVELS, TOPIC_LIST } from "@/lib/constants";
 import { Hero3DStage } from "@/components/home/Hero3DStage";
@@ -79,10 +78,12 @@ const CLASS_STAIR_COLORS = [
 export default async function HomePage() {
   const [totalLessons, studentCount, attemptCount, sampleUnits] = await Promise.all([
     prisma.lesson.count({ where: { isPublished: true } }),
-    prisma.studentProfile.count(),
-    prisma.lessonAttempt.count(),
+    prisma.studentProfile.count({ where: { graduatedAt: null, user: { deletedAt: null } } }),
+    prisma.lessonAttempt.count({
+      where: { archivedAt: null, student: { graduatedAt: null, user: { deletedAt: null } } },
+    }),
     prisma.curriculumUnit.findMany({
-      where: { classLevel: 1, weekNumber: { lte: 4 } },
+      where: { academicYear: { isActive: true }, classLevel: 1, weekNumber: { lte: 4 } },
       select: {
         weekNumber: true,
         title: true,
@@ -113,7 +114,7 @@ export default async function HomePage() {
           <div className="hidden items-center gap-6 text-xs font-extrabold text-slate-600 md:flex">
             <a href="#classes" className="hover:text-emerald-600 transition">Classes 1–5</a>
             <a href="#levels" className="hover:text-emerald-600 transition">52-Week Levels</a>
-            <a href="#portals" className="hover:text-emerald-600 transition">4 Portals</a>
+            <a href="#portals" className="hover:text-emerald-600 transition">3 Portals</a>
             <a href="#matrix" className="hover:text-emerald-600 transition">Syllabus Matrix</a>
           </div>
 
@@ -176,7 +177,7 @@ export default async function HomePage() {
                   href="#portals"
                   className="btn-3d inline-flex items-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-300 px-6 py-4 font-display text-base font-extrabold text-slate-950 hover:bg-amber-400"
                 >
-                  Explore 4 Portals
+                  Explore 3 Portals
                 </a>
               </div>
 
@@ -325,18 +326,18 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4 Portals Cards */}
+      {/* 3 Portals Cards */}
       <section id="portals" className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="text-center">
           <h2 className="font-display text-3xl font-extrabold text-slate-900">
-            Four Connected Portals in One Platform
+            Three Connected Portals in One Platform
           </h2>
           <p className="mt-2 text-sm text-slate-600">
-            Built for Students, Parents, Teachers, and School Admins.
+            Built for Students, Teachers, and School Admins.
           </p>
         </div>
 
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <Link
             href="/login"
             className="card-3d group rounded-3xl border-2 border-emerald-200 bg-white p-6"
@@ -349,21 +350,6 @@ export default async function HomePage() {
             </h3>
             <p className="mt-2 text-xs leading-relaxed text-slate-600">
               3D WordZen Buddy, 52-week Month-Week level map, Tricky Words review &amp; all 9 AI lesson players.
-            </p>
-          </Link>
-
-          <Link
-            href="/login"
-            className="card-3d group rounded-3xl border-2 border-sky-200 bg-white p-6"
-          >
-            <div className="node-3d-sphere flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-cyan-600 text-white">
-              <Users className="h-6 w-6" />
-            </div>
-            <h3 className="mt-4 font-display text-xl font-extrabold text-slate-900 group-hover:text-sky-700">
-              Parent Portal
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              Multi-child switcher, 1-year progress gauge, 8-skill mastery scores, read-aloud/story portfolio &amp; goals.
             </p>
           </Link>
 

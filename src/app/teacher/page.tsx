@@ -4,12 +4,15 @@ import { PortalNav } from "@/components/PortalNav";
 import { TeacherDashboardClient } from "@/components/teacher/TeacherDashboardClient";
 import { TopicType } from "@/lib/constants";
 
+export const dynamic = "force-dynamic";
+
 export default async function TeacherPortalPage() {
   const user = await requireRole(["TEACHER", "ADMIN"]);
 
-  const [students, attempts, stories, lessons, assignments, announcements, parentMessages] =
+  const [students, attempts, stories, lessons, assignments, announcements] =
     await Promise.all([
       prisma.studentProfile.findMany({
+        where: { graduatedAt: null, user: { deletedAt: null } },
         select: {
           id: true,
           classLevel: true,
@@ -20,12 +23,12 @@ export default async function TeacherPortalPage() {
           stars: true,
           streakDays: true,
           user: { select: { name: true, avatarEmoji: true } },
-          attempts: { select: { score: true, topicType: true } },
-          parentLinks: { select: { parent: { select: { name: true, email: true } } } },
+          attempts: { where: { archivedAt: null }, select: { score: true, topicType: true } },
         },
         orderBy: [{ classLevel: "asc" }, { xp: "desc" }],
       }),
       prisma.lessonAttempt.findMany({
+        where: { archivedAt: null, student: { graduatedAt: null, user: { deletedAt: null } } },
         select: {
           id: true,
           classLevel: true,
@@ -42,6 +45,7 @@ export default async function TeacherPortalPage() {
         take: 25,
       }),
       prisma.storySubmission.findMany({
+        where: { archivedAt: null, student: { graduatedAt: null, user: { deletedAt: null } } },
         select: {
           id: true,
           classLevel: true,
@@ -66,6 +70,7 @@ export default async function TeacherPortalPage() {
         orderBy: [{ classLevel: "asc" }, { unit: { weekNumber: "asc" } }, { orderIndex: "asc" }],
       }),
       prisma.assignment.findMany({
+        where: { archivedAt: null },
         select: {
           id: true,
           classLevel: true,
@@ -77,6 +82,7 @@ export default async function TeacherPortalPage() {
         orderBy: { createdAt: "desc" },
       }),
       prisma.announcement.findMany({
+        where: { archivedAt: null },
         select: {
           id: true,
           title: true,
@@ -87,23 +93,6 @@ export default async function TeacherPortalPage() {
           targetSection: true,
           createdAt: true,
           targetStudent: {
-            select: {
-              classLevel: true,
-              section: true,
-              user: { select: { name: true } },
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.parentMessage.findMany({
-        select: {
-          id: true,
-          subject: true,
-          message: true,
-          createdAt: true,
-          parent: { select: { name: true } },
-          student: {
             select: {
               classLevel: true,
               section: true,
@@ -131,8 +120,6 @@ export default async function TeacherPortalPage() {
       s.attempts.length > 0
         ? Math.round(s.attempts.reduce((sum, a) => sum + a.score, 0) / s.attempts.length)
         : null,
-    parentName: s.parentLinks[0]?.parent.name ?? null,
-    parentEmail: s.parentLinks[0]?.parent.email ?? null,
     topicScores: s.attempts.reduce<Record<string, number[]>>((acc, a) => {
       if (!acc[a.topicType]) acc[a.topicType] = [];
       acc[a.topicType].push(a.score);
@@ -210,16 +197,6 @@ export default async function TeacherPortalPage() {
           targetStudentClassLevel: an.targetStudent?.classLevel ?? null,
           targetStudentSection: an.targetStudent?.section ?? null,
           createdAt: an.createdAt.toISOString(),
-        }))}
-        parentMessages={parentMessages.map((pm) => ({
-          id: pm.id,
-          studentName: pm.student.user.name,
-          classLevel: pm.student.classLevel,
-          studentSection: pm.student.section,
-          parentName: pm.parent.name,
-          subject: pm.subject,
-          message: pm.message,
-          createdAt: pm.createdAt.toISOString(),
         }))}
       />
     </div>

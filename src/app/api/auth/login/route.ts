@@ -16,8 +16,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user || !user.isActive) {
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { studentProfile: { select: { graduatedAt: true } } },
+    });
+    if (!user || user.deletedAt) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -26,6 +29,23 @@ export async function POST(req: Request) {
 
     const valid = await verifyPassword(password, user.passwordHash);
     if (!valid) {
+      return NextResponse.json(
+        { error: "Invalid email or password." },
+        { status: 401 }
+      );
+    }
+
+    if (user.studentProfile?.graduatedAt) {
+      return NextResponse.json(
+        {
+          error:
+            "This Class 5 student has completed graduation. Their academic archive is preserved with the school administrator.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!user.isActive) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }

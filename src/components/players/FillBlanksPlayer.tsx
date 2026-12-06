@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, HelpCircle, Sparkles, Volume2, XCircle } from "lucide-react";
 import { FillBlanksContent } from "@/lib/lesson-types";
 import { speakText, stopSpeaking } from "@/lib/speech/browserSpeech";
+import { submitLessonAttempt } from "@/lib/submitLessonAttempt";
 
 interface Props {
   lessonId: string;
@@ -24,6 +25,7 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
   const [checked, setChecked] = useState<{ correct: boolean } | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [startTime] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -61,30 +63,30 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
     }
 
     setSaving(true);
+    setSaveError("");
     const score = Math.round((correctCount / content.items.length) * 100);
     const feedback =
       score >= 75
         ? `Sharp grammar! You got ${correctCount} out of ${content.items.length} blanks right.`
         : `Good effort! Review the grammar tips on the ${content.items.length - correctCount} tricky sentences.`;
 
-    const res = await fetch("/api/lessons/attempt", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        lessonId,
-        score,
-        durationSeconds: Math.round((Date.now() - startTime) / 1000),
-        aiFeedback: feedback,
-        details: { correctCount, total: content.items.length },
-      }),
+    const saved = await submitLessonAttempt({
+      lessonId,
+      score,
+      durationSeconds: Math.round((Date.now() - startTime) / 1000),
+      aiFeedback: feedback,
+      details: { correctCount, total: content.items.length },
     });
-    const data = await res.json();
     setSaving(false);
+    if (!saved.ok) {
+      setSaveError(saved.error);
+      return;
+    }
     stopSpeaking();
     onComplete({
       score,
-      starsEarned: data.starsEarned ?? 2,
-      xpEarned: data.xpEarned ?? 30,
+      starsEarned: saved.starsEarned,
+      xpEarned: saved.xpEarned,
       feedback,
     });
   }
@@ -207,6 +209,12 @@ export function FillBlanksPlayer({ lessonId, classLevel, content, onComplete }: 
             </p>
             <p className="mt-1 text-xs">{item.grammarTip}</p>
           </div>
+        )}
+
+        {saveError && (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700">
+            {saveError}
+          </p>
         )}
 
         {checked && (
