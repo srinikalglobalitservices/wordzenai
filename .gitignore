@@ -30,12 +30,14 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (track default local .env & .env.example; ignore env overrides)
 .env*
+!.env
 !.env.example
 
-# local sqlite database & duplicate root logo copy
+# local sqlite database (track dev.db; ignore sqlite journal/wal sidecars & duplicate root logo)
 /prisma/*.db*
+!/prisma/dev.db
 /wordzenai.jpeg
 
 # vercel
